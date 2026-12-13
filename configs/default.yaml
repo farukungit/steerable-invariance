@@ -1,0 +1,74 @@
+# Main experiment: CIFAR-10, K = 6 controllable transformations.
+# Bit order of the control vector c follows `transforms.names`.
+
+seed: 0
+
+data:
+  dataset: cifar10          # cifar10 | fmnist (tinted Fashion-MNIST, smoke tests only)
+  root: data
+  heldout_path: data/heldout_cifar10.pt
+  n_base: 5000              # masked test images kept (content probe uses all, pairs use the first n_pairs)
+  n_pairs: 2000             # single-factor pairs per transformation
+  n_unrelated: 2000         # random unrelated test pairs (denominator of I_k)
+  n_ood: 1000               # out-of-range pairs per transformation
+  heldout_seed: 1234
+
+transforms:
+  names: [rotation, scale, translation, hue, brightness, blur]
+  ranges:                   # uniform sampling ranges, per parameter dimension
+    rotation: [[-45.0], [45.0]]           # degrees, positive = counter-clockwise
+    scale: [[0.75], [1.25]]               # >1 zooms in
+    translation: [[-4.0, -4.0], [4.0, 4.0]]   # (dx, dy) pixels
+    hue: [[-0.4], [0.4]]                  # fraction of the hue circle
+    brightness: [[0.6], [1.4]]            # multiplicative
+    blur: [[0.0], [1.5]]                  # gaussian sigma, pixels
+  ood:                      # out-of-range intervals (union), used for robustness only
+    rotation: [[45.0, 60.0], [-60.0, -45.0]]
+    scale: [[0.65, 0.75], [1.25, 1.35]]
+    translation: [[4.0, 6.0], [-6.0, -4.0]]
+    hue: [[0.4, 0.45], [-0.45, -0.4]]
+    brightness: [[0.4, 0.6], [1.4, 1.6]]
+    blur: [[1.5, 2.0]]
+  mask_radius: 16.0         # circular mask radius in pixels (inscribed circle of 32x32)
+  blur_kernel: 9
+
+controls:
+  # 8 of the 64 settings never seen in training (compositional generalisation).
+  # Chosen by a seeded search with the constraints: Hamming weight 2-4, every bit is 1 in
+  # exactly 4 of the 8, every pair of bits shows all four joint values, and no two held-out
+  # settings are 1-bit neighbours.
+  heldout: ["001100", "011101", "000011", "111000", "100101", "101011", "010110", "110010"]
+
+model:
+  arch: film_resnet18
+  width: 64                 # 64 = standard ResNet-18 (~11M params); 32 for small budgets
+  embed_dim: 128
+  control_hidden: 64
+  control_type: mlp         # mlp | hyper (used by the designer when K > 8)
+  film_from_block: 0        # FiLM in every residual block, starting at the first
+  probe_hidden: 128
+
+train:
+  epochs: 60
+  batch_size: 256
+  lr: 1.0e-3
+  weight_decay: 5.0e-4
+  warmup_epochs: 2
+  amp: true
+  control_sampling: per_sample   # per_sample | per_batch
+  lambda_cls: 1.0
+  lambda_inv: 1.0
+  lambda_sen: 1.0
+  lambda_var: 1.0
+  sen_loss: smooth_l1
+  hflip: true
+  num_workers: 2
+  ckpt_dir: checkpoints/main
+  log_every: 50
+
+eval:
+  batch_size: 500
+  cka_n: 500
+  ridge_alphas: [1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e+1, 1.0e+2, 1.0e+3]
+  bootstrap: 200
+  out_dir: results/main

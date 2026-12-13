@@ -1,0 +1,12 @@
+# Tested with Python 3.10 (local, Windows) and the Colab default image.
+# torch/torchvision are given as ranges on purpose: Colab ships its own CUDA build and
+# forcing an exact wheel there costs a 2 GB download and a kernel restart.
+# Locally tested pair: torch 2.14.1+cu126, torchvision 0.29.1+cu126.
+torch>=2.1,<3
+torchvision>=0.16
+numpy==2.2.6
+pyyaml==6.0.3
+scikit-learn==1.6.0
+matplotlib==3.10.9
+pytest==9.1.1
+gradio==5.9.1
