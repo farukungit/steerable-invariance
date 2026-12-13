@@ -129,6 +129,13 @@ the current setting, the measured I/S row for that setting from `results.json`, 
 non-interference heatmap, and a marker when the setting is one of the 8 held out from
 training. Switching a control re-embeds with the same weights; nothing is retrained.
 
+![demo](docs/demo.gif)
+
+`docs/demo.gif` walks through `docs/demo_script.md` with the seed-0 CIFAR-10 model: rotation
+30 deg under Ignore and then Respond, hue under Ignore and Respond (the other five distances stay
+at zero), and the held-out setting 001100. It is produced from the same `Explorer.query` calls the
+app makes: `python tools/make_demo_gif.py --ckpt checkpoints/steerable_s0/model.pt --results results/steerable_s0`.
+
 ## First CIFAR-10 result (seed 0, local RTX 3050, 60 epochs)
 
 One seed trained locally while the three-seed runs and baselines run on Colab; full output in
@@ -265,6 +272,7 @@ designs/       designer outputs (dry runs of the two examples)
 results/       pilot results (FMNIST); CIFAR-10 results come from the notebook
 notebooks/     colab_train.ipynb
 app.py         Gradio demo
-docs/          tech_note.md (method, results, related work), demo_script.md
+docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif
+tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py
 tests/         pytest suite
 ```
