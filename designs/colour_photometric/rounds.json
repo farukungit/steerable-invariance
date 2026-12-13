@@ -1,0 +1,190 @@
+[
+ {
+  "round": 0,
+  "ckpt": "checkpoints\\colour_photometric\\round0\\model.pt",
+  "metrics": {
+   "I_ignored": 0.896051319770526,
+   "S_responded": 0.7001282834591164,
+   "S_ignored": 0.40332966755058897,
+   "I_responded": 0.5063945577575756,
+   "acc": 0.8885945621751299,
+   "M_I": 0.18573575107291215,
+   "M_S": 0.12440212857995414,
+   "seen_I_ign": 0.896051319770526,
+   "seen_S_rsp": 0.7001282834591164
+  },
+  "verdict": {
+   "I_ignore": [
+    0.896051319770526,
+    0.85,
+    true
+   ],
+   "S_respond": [
+    0.7001282834591164,
+    0.5,
+    true
+   ],
+   "max_interference": [
+    0.18573575107291215,
+    0.05,
+    false
+   ],
+   "min_accuracy": [
+    0.8885945621751299,
+    0.8,
+    true
+   ]
+  },
+  "train": {
+   "method": "steerable",
+   "fixed_setting": "000000",
+   "epochs": 60,
+   "batch_size": 256,
+   "lr": 0.001,
+   "weight_decay": 0.0005,
+   "warmup_epochs": 2,
+   "amp": true,
+   "control_sampling": "per_sample",
+   "lambda_cls": 1.0,
+   "lambda_inv": 5.0,
+   "lambda_resp": 5.0,
+   "margin": 0.5,
+   "lambda_adv": 0.0,
+   "lambda_sen": 1.0,
+   "lambda_var": 1.0,
+   "sen_loss": "smooth_l1",
+   "grad_clip": 5.0,
+   "val_n": 1000,
+   "hflip": true,
+   "num_workers": 2,
+   "ckpt_dir": "checkpoints\\colour_photometric\\round0",
+   "log_every": 50
+  }
+ },
+ {
+  "round": 1,
+  "ckpt": "checkpoints\\colour_photometric\\round1\\model.pt",
+  "metrics": {
+   "I_ignored": 0.8992107623219893,
+   "S_responded": 0.6965451568086017,
+   "S_ignored": 0.31413242533039565,
+   "I_responded": 0.4698576150465532,
+   "acc": 0.8949920031987204,
+   "M_I": 0.21764242992634147,
+   "M_S": 0.11438331226371723,
+   "seen_I_ign": 0.8992107623219893,
+   "seen_S_rsp": 0.6965451568086017
+  },
+  "verdict": {
+   "I_ignore": [
+    0.8992107623219893,
+    0.85,
+    true
+   ],
+   "S_respond": [
+    0.6965451568086017,
+    0.5,
+    true
+   ],
+   "max_interference": [
+    0.21764242992634147,
+    0.05,
+    false
+   ],
+   "min_accuracy": [
+    0.8949920031987204,
+    0.8,
+    true
+   ]
+  },
+  "train": {
+   "method": "steerable",
+   "fixed_setting": "000000",
+   "epochs": 15,
+   "batch_size": 256,
+   "lr": 0.0003,
+   "weight_decay": 0.0005,
+   "warmup_epochs": 0,
+   "amp": true,
+   "control_sampling": "per_sample",
+   "lambda_cls": 1.0,
+   "lambda_inv": 7.5,
+   "lambda_resp": 7.5,
+   "margin": 0.5,
+   "lambda_adv": 0.0,
+   "lambda_sen": 1.0,
+   "lambda_var": 1.0,
+   "sen_loss": "smooth_l1",
+   "grad_clip": 5.0,
+   "val_n": 1000,
+   "hflip": true,
+   "num_workers": 2,
+   "ckpt_dir": "checkpoints\\colour_photometric\\round1",
+   "log_every": 50,
+   "init_from": "checkpoints\\colour_photometric\\round0\\model.pt"
+  }
+ },
+ {
+  "round": 2,
+  "ckpt": "checkpoints\\colour_photometric\\round2\\model.pt",
+  "metrics": {
+   "I_ignored": 0.9018397093884589,
+   "S_responded": 0.6965966608571147,
+   "S_ignored": 0.2614926948843469,
+   "I_responded": 0.42610587808782135,
+   "acc": 0.8942922830867653,
+   "M_I": 0.2656323164693551,
+   "M_S": 0.1320557368852067,
+   "seen_I_ign": 0.9018397093884589,
+   "seen_S_rsp": 0.6965966608571147
+  },
+  "verdict": {
+   "I_ignore": [
+    0.9018397093884589,
+    0.85,
+    true
+   ],
+   "S_respond": [
+    0.6965966608571147,
+    0.5,
+    true
+   ],
+   "max_interference": [
+    0.2656323164693551,
+    0.05,
+    false
+   ],
+   "min_accuracy": [
+    0.8942922830867653,
+    0.8,
+    true
+   ]
+  },
+  "train": {
+   "method": "steerable",
+   "fixed_setting": "000000",
+   "epochs": 15,
+   "batch_size": 256,
+   "lr": 0.0003,
+   "weight_decay": 0.0005,
+   "warmup_epochs": 0,
+   "amp": true,
+   "control_sampling": "per_sample",
+   "lambda_cls": 1.0,
+   "lambda_inv": 11.25,
+   "lambda_resp": 11.25,
+   "margin": 0.5,
+   "lambda_adv": 0.0,
+   "lambda_sen": 1.0,
+   "lambda_var": 1.0,
+   "sen_loss": "smooth_l1",
+   "grad_clip": 5.0,
+   "val_n": 1000,
+   "hflip": true,
+   "num_workers": 2,
+   "ckpt_dir": "checkpoints\\colour_photometric\\round2",
+   "log_every": 50,
+   "init_from": "checkpoints\\colour_photometric\\round1\\model.pt"
+  }
+ }
+]

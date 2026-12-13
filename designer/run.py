@@ -145,7 +145,9 @@ def main(argv=None):
     ap.add_argument("--max-fix-rounds", type=int, default=2)
     ap.add_argument("--dry-run", action="store_true", help="write the design and config, do not train")
     ap.add_argument("--device", default="auto")
-    ap.add_argument("--val-settings", default="sample:8", help="settings scored in each verify round")
+    ap.add_argument("--val-settings", default="all",
+                    help="settings scored in each verify round (after the fixed bits are applied); 'all' "
+                         "keeps every one-bit neighbour so the interference matrix is defined")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override the resolved config, e.g. --set train.epochs=2 (smoke tests)")
     args = ap.parse_args(argv)

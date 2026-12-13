@@ -257,10 +257,14 @@ def design(req: Requirements, base_cfg: dict, max_fix_rounds: int = 2, name: str
 # --------------------------------------------------------------------------- verify -> fix
 def check(metrics: Dict[str, float], targets: Dict[str, float]) -> Dict[str, Tuple[float, float, bool]]:
     """Compare validation metrics with the targets: name -> (value, target, passed)."""
-    interf = max(abs(metrics.get("M_I", 0.0)), abs(metrics.get("M_S", 0.0)))
+    vals = [abs(v) for v in (metrics.get("M_I"), metrics.get("M_S")) if v is not None and math.isfinite(v)]
+    # No pair of scored settings differing in one bit -> interference is not measured; that is
+    # not a failure (it used to read as one and trigger pointless fix rounds).
+    interf = max(vals) if vals else float("nan")
     rows = {"I_ignore": (metrics["I_ignored"], targets["I_ignore"], metrics["I_ignored"] >= targets["I_ignore"]),
             "S_respond": (metrics["S_responded"], targets["S_respond"], metrics["S_responded"] >= targets["S_respond"]),
-            "max_interference": (interf, targets["max_interference"], interf <= targets["max_interference"]),
+            "max_interference": (interf, targets["max_interference"],
+                                 not vals or interf <= targets["max_interference"]),
             "min_accuracy": (metrics["acc"], targets["min_accuracy"], metrics["acc"] >= targets["min_accuracy"])}
     return rows
 

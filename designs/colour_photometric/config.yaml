@@ -77,15 +77,18 @@ model:
 train:
   method: steerable
   fixed_setting: '000000'
-  epochs: 60
+  epochs: 15
   batch_size: 256
-  lr: 0.001
+  lr: 0.0003
   weight_decay: 0.0005
-  warmup_epochs: 2
+  warmup_epochs: 0
   amp: true
   control_sampling: per_sample
   lambda_cls: 1.0
-  lambda_inv: 1.0
+  lambda_inv: 11.25
+  lambda_resp: 11.25
+  margin: 0.5
+  lambda_adv: 0.0
   lambda_sen: 1.0
   lambda_var: 1.0
   sen_loss: smooth_l1
@@ -93,9 +96,9 @@ train:
   val_n: 1000
   hflip: true
   num_workers: 2
-  ckpt_dir: checkpoints/colour_photometric/round0
+  ckpt_dir: checkpoints\colour_photometric\round2
   log_every: 50
-  lambda_resp: 1.0
+  init_from: checkpoints\colour_photometric\round1\model.pt
 eval:
   batch_size: 500
   cka_n: 500

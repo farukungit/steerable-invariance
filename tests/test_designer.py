@@ -125,3 +125,12 @@ def test_keyword_parser_clauses():
         {"rotation": "ignore", "scale": "ignore", "blur": "ignore", "hue": "respond"}
     assert ctl("I want to toggle rotation and scale, ignore blur") == \
         {"rotation": "switchable", "scale": "switchable", "blur": "ignore"}
+
+
+def test_check_unmeasured_interference_is_not_a_failure():
+    targets = {"I_ignore": 0.85, "S_respond": 0.6, "max_interference": 0.05, "min_accuracy": 0.8}
+    nan = float("nan")
+    v = rules.check({"I_ignored": 0.9, "S_responded": 0.7, "M_I": nan, "M_S": nan, "acc": 0.9}, targets)
+    assert v["max_interference"][2]
+    v = rules.check({"I_ignored": 0.9, "S_responded": 0.7, "M_I": nan, "M_S": 0.2, "acc": 0.9}, targets)
+    assert not v["max_interference"][2] and v["max_interference"][0] == 0.2
