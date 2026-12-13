@@ -91,12 +91,18 @@ although the embedding does move with hue when the bit is on (I drops from 0.97 
 The tint hue is uniform on the circle, and a linear read-out cannot represent the
 wrap-around.
 
-*CIFAR-10.* The three-seed main runs and the baselines are produced by
-`notebooks/colab_train.ipynb` and summarised by `sinv.aggregate` in
-`results/summary/summary.md`. That table gives I and S for ignored and answered factors,
-accuracy and the largest off-diagonal interference for every method, with 95% CIs over seeds.
-Per-factor, seen vs held-out and out-of-range numbers are in each run's `results.md`. We
-report them as produced, including any interference above the 0.05 target.
+*CIFAR-10, first seed (60 epochs).* On the test pairs over all 64 settings, switching a bit to
+Respond lowers I for that factor by 0.27-0.61 and raises S by 0.09-0.62, while accuracy stays
+within 0.914-0.923 in every setting. The eight held-out settings are indistinguishable from
+the 56 seen ones (I ignored 0.869 vs 0.868, S responded 0.863 vs 0.864). Sensitivity
+interference is small (max 0.048), but invariance interference reaches 0.064, above the 0.05
+target. It is systematic: responding to one factor makes the others slightly more invariant,
+since I is relative to the spread of unrelated images. Ignored brightness and scale remain
+linearly decodable (S 0.90, 0.81) although their embeddings barely move. The projection head
+is unconditioned, yet the all-Ignore and all-Respond embeddings of the same images have CKA
+0.29; the steering is therefore done by FiLM inside the backbone, in low-variance directions
+(backbone CKA ≥ 0.98). Three-seed means with 95% CIs and the baseline comparison come from
+`notebooks/colab_train.ipynb` and `sinv.aggregate` (`results/summary/summary.md`).
 
 ## Related work
 

@@ -8,8 +8,8 @@ pair). The control enters every residual block through FiLM, so it changes the a
 representation, not a read-out. A requirements-driven Designer proposes the architecture and
 training strategy, trains, verifies against acceptance thresholds and adjusts.
 
-> Status: code, tests, designer and demo app complete; validated on a Fashion-MNIST pilot
-> (numbers below). The CIFAR-10 main runs (3 seeds + baselines) are run with
+> Status: code, tests, designer and demo app complete; Fashion-MNIST pilot and one CIFAR-10
+> seed done (numbers below). The CIFAR-10 main runs (3 seeds + baselines) are run with
 > `notebooks/colab_train.ipynb`; their tables are produced by `sinv.aggregate`.
 
 ## Quick start (local, CPU or small GPU)
@@ -128,6 +128,37 @@ head, the top-8 neighbours of the transformed query in a 2,000-image gallery emb
 the current setting, the measured I/S row for that setting from `results.json`, the
 non-interference heatmap, and a marker when the setting is one of the 8 held out from
 training. Switching a control re-embeds with the same weights; nothing is retrained.
+
+## First CIFAR-10 result (seed 0, local RTX 3050, 60 epochs)
+
+One seed trained locally while the three-seed runs and baselines run on Colab; full output in
+`results/steerable_s0/`. All numbers on the held-out **test** pairs, all 64 settings.
+
+| factor | I ignored | I responded | S ignored | S responded | S_ood responded | S_ood ignored |
+|---|---|---|---|---|---|---|
+| rotation | 0.809 | 0.535 | 0.519 | 0.770 | 0.41 | 0.37 |
+| scale | 0.841 | 0.582 | 0.807 | 0.947 | 0.93 | 0.83 |
+| translation | 0.815 | 0.501 | 0.548 | 0.895 | 0.79 | 0.52 |
+| hue | 0.908 | 0.301 | 0.191 | 0.623 | 0.45 | 0.10 |
+| brightness | 0.943 | 0.561 | 0.901 | 0.986 | 0.99 | 0.91 |
+| blur | 0.895 | 0.491 | 0.343 | 0.966 | 0.53 | 0.21 |
+
+- **Steering works for every factor:** I drops by 0.27-0.61 when a bit is switched to
+  Respond, S rises by 0.09-0.62, and accuracy is 0.914-0.923 in every setting.
+- **Compositional generalisation:** the 8 held-out settings match the 56 seen ones
+  (I ignored 0.869 vs 0.868, S responded 0.863 vs 0.864, accuracy 0.918 both).
+- **Non-interference:** S off-diagonal max 0.048 (mean 0.009). I off-diagonal max **0.064**
+  (mean 0.031), above the 0.05 target. The pattern is systematic: switching any bit to Respond
+  makes the *other* factors slightly more invariant (+0.04-0.06), because I is measured
+  relative to the spread of unrelated images, which grows when a factor is given room.
+- **Residual information:** ignored brightness and scale stay decodable (S 0.90, 0.81); the
+  embedding barely moves for them (I 0.94, 0.84) but the movement is linear in θ. Ignore
+  therefore means "does not move much", not "carries no information".
+- **Where the representation changes:** the projection head is not conditioned, yet CKA
+  between all-Ignore and all-Respond embeddings of the same clean images is 0.29, so the
+  difference is produced inside the backbone by FiLM. In linear-CKA terms the backbone
+  activations change little (≥ 0.98 at every stage): the control acts on low-variance
+  directions that the projection then amplifies.
 
 ## Pilot results (tinted Fashion-MNIST, RTX 3050 laptop GPU)
 
