@@ -50,7 +50,8 @@ def score_setting(emb: Dict, ho: Dict, alphas: Sequence[float] = Mx.DEFAULT_ALPH
     zb = emb["base"]
     un = ho["unrelated"].numpy()
     za, zu = zb[un[:, 0]], zb[un[:, 1]]
-    res = {"I": [], "S": [], "I_ood": [], "S_ood": []}
+    res = {"I": [], "S": [], "I_ood": [], "S_ood": [], "extrap_err": []}
+    ranges = ho["meta"].get("ranges", {})
     for name in names:
         zt = emb["pairs"][name]
         z = zb[: len(zt)]
@@ -62,9 +63,14 @@ def score_setting(emb: Dict, ho: Dict, alphas: Sequence[float] = Mx.DEFAULT_ALPH
             z0 = zb[: len(zo)]
             tho = ho["ood"][name]["theta"].numpy()
             res["I_ood"].append(Mx.invariance_score(z0, zo, za, zu))
-            # probe fitted on all in-range pairs, scored on out-of-range pairs (extrapolation)
+            # (a) is theta still decodable out of range? fresh probe, same protocol as S_k
+            res["S_ood"].append(Mx.sensitivity_score(z0, zo, tho, seed=probe_seed, alphas=alphas))
+            # (b) does the in-range probe extrapolate? mean |error| / width of the training range
+            # (R^2 is not used here: one-sided narrow OOD intervals make its denominator tiny)
             probe = Mx.fit_sensitivity_probe(z, zt, th, alphas)
-            res["S_ood"].append(probe.r2(Mx.pair_features(z0, zo), tho))
+            err = np.abs(probe.predict(Mx.pair_features(z0, zo)) - tho.reshape(len(tho), -1))
+            width = (np.asarray(ranges[name][1]) - np.asarray(ranges[name][0])) if name in ranges else 1.0
+            res["extrap_err"].append(float((err / width).mean()))
     if content:
         res["acc"] = Mx.linear_probe_accuracy(zb, ho["y"].numpy(), seed=probe_seed)
     return res

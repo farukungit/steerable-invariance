@@ -39,9 +39,11 @@ content probe.
 ## Design decisions
 
 1. **Circular mask on every image + reflection padding.** Rotation, scale and translation
-   would otherwise be readable from black corners. A 4×4-patch corner probe is a unit test:
-   it reaches R² > 0.3 on unmasked zero-padded rotations and R² < 0.05 on masked images for
-   all six transformations (`tests/test_mask_shortcut.py`).
+   would otherwise be readable from black corners. A unit test (`tests/test_mask_shortcut.py`)
+   trains a small MLP on the four 4×4 corner patches. On unmasked zero-padded rotations it
+   recovers |θ| with R² ≈ 0.89. On masked images R² < 0.05 for θ and |θ| for all six
+   transformations. A linear probe is not enough as the positive control: the corners turn
+   black for any |θ| ≳ 5°, so the cue carries magnitude but not sign.
 2. **Transforms are batched torch ops on the GPU**, one parameter per sample
    (`affine_grid/grid_sample`, an HSV round trip, a separable per-sample Gaussian). They are
    checked against torchvision's reference implementations in the tests.
@@ -51,8 +53,12 @@ content probe.
    invariance as well: a model whose embedding moves only a little but in a θ-dependent way
    still gets a high S_k. I_k and S_k therefore answer different questions (how far vs.
    how informative), and the report shows both.
-5. **Out-of-range sensitivity is scored by extrapolation:** the probe is fitted on in-range
-   pairs and scored on out-of-range pairs.
+5. **Out-of-range sensitivity is reported two ways:** S_ood uses a fresh probe on the
+   out-of-range pairs (is θ still decodable?), and `extrap_err` is the mean absolute error of
+   the in-range probe on out-of-range pairs, divided by the width of the training range (does
+   the readout extrapolate?). R² is not used for extrapolation: with a narrow one-sided
+   interval (blur σ ∈ [1.5, 2.0]) its denominator is tiny, and a raw-pixel reference gave
+   R² = −15 although the error itself was moderate.
 6. **Held-out control settings** (`configs/default.yaml`): 8 of 64, Hamming weight 2–4, each
    bit set in exactly 4 of them, every pair of bits seen in all four joint values, no two
    held-out settings one bit apart. All-Ignore and all-Respond stay in training because they

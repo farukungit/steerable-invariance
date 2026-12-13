@@ -119,7 +119,7 @@ def test_full_suite_on_oracle(tmp_path):
     for n, p in summ["per_factor"].items():
         assert p["I_ignore"] == pytest.approx(1.0) and p["I_respond"] < 0.95, n
         assert p["S_respond"] > 0.97 and p["S_ignore"] < 0.05, n
-        assert p["S_ood_respond"] > 0.9, n           # linear code extrapolates
+        assert p["S_ood_respond"] > 0.9, n           # information present out of range
     for m in ("I", "S"):
         assert summ["noninterference"][m]["max_abs_offdiag"] < 0.03, m
     assert summ["accuracy"]["min"] > 0.9

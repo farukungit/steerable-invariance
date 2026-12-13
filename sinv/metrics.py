@@ -139,8 +139,10 @@ def offdiag(M: np.ndarray) -> np.ndarray:
 
 def interference_summary(M: np.ndarray) -> Dict[str, float]:
     od = np.abs(offdiag(M))
+    if not np.isfinite(od).any():
+        return {"mean_abs_offdiag": float("nan"), "max_abs_offdiag": float("nan"), "mean_diag": float("nan")}
     return {"mean_abs_offdiag": float(np.nanmean(od)), "max_abs_offdiag": float(np.nanmax(od)),
-            "mean_diag": float(np.nanmean(np.diag(M)))}
+            "mean_diag": float(np.nanmean(np.diag(M))) if np.isfinite(np.diag(M)).any() else float("nan")}
 
 
 # --------------------------------------------------------------------------- per-setting fidelity
