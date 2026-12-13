@@ -241,6 +241,15 @@ class TransformSet:
         lo, hi = self.low[n].to(theta_n.device), self.high[n].to(theta_n.device)
         return (theta_n + 1.0) * 0.5 * (hi - lo) + lo
 
+    def magnitude(self, k: int, theta: torch.Tensor) -> torch.Tensor:
+        """How far theta is from the identity, in [0, 1] over the in-range interval
+        (max over dims of |theta - id| / largest in-range |theta - id|). Shape (B,)."""
+        n = self.names[k]
+        idt = torch.tensor(IDENTITY[n], device=theta.device)
+        lo, hi = self.low[n].to(theta.device), self.high[n].to(theta.device)
+        far = torch.maximum((hi - idt).abs(), (idt - lo).abs())
+        return ((theta.view(theta.shape[0], -1) - idt).abs() / far).amax(1)
+
     # ---- application ------------------------------------------------------------
     def apply(self, x: torch.Tensor, k: int, theta: torch.Tensor) -> torch.Tensor:
         """T_k(x, theta) on unmasked images; theta has shape (B, dim_k). No mask applied."""
@@ -270,10 +279,11 @@ class TransformSet:
         return self.apply_mask(x_raw), self.apply_mask(self.apply(x_raw, k, theta))
 
     def make_mixed_pairs(self, x_raw: torch.Tensor, ks: torch.Tensor,
-                         generator: Optional[torch.Generator] = None):
+                         generator: Optional[torch.Generator] = None, return_mag: bool = False):
         """One transformation per sample (index ks[i]) with freshly sampled in-range theta.
 
-        Returns x, x', theta_norm (B, MAX_DIM, zero padded) and a dim mask (B, MAX_DIM).
+        Returns x, x', theta_norm (B, MAX_DIM, zero padded) and a dim mask (B, MAX_DIM);
+        with return_mag also the magnitude in [0, 1] (see `magnitude`).
         """
         B = x_raw.shape[0]
         dev = x_raw.device
@@ -281,6 +291,7 @@ class TransformSet:
         xt = torch.empty_like(x_raw)
         theta_n = torch.zeros(B, MAX_DIM, device=dev)
         dmask = torch.zeros(B, MAX_DIM, device=dev)
+        mag = torch.zeros(B, device=dev)
         for k in range(self.K):
             sel = (ks == k).nonzero(as_tuple=True)[0]
             if sel.numel() == 0:
@@ -290,6 +301,9 @@ class TransformSet:
             d = self.dim(k)
             theta_n[sel, :d] = self.normalize(k, th)
             dmask[sel, :d] = 1.0
+            mag[sel] = self.magnitude(k, th)
+        if return_mag:
+            return self.apply_mask(x_raw), self.apply_mask(xt), theta_n, dmask, mag
         return self.apply_mask(x_raw), self.apply_mask(xt), theta_n, dmask
 
 

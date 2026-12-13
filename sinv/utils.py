@@ -53,3 +53,15 @@ def get_device(pref: str = "auto") -> torch.device:
     if pref == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.device(pref)
+
+
+def add_set_arg(ap) -> None:
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override a config entry (YAML value), e.g. --set train.epochs=1")
+
+
+def apply_sets(cfg: Dict, sets) -> Dict:
+    for kv in sets or []:
+        k, v = kv.split("=", 1)
+        set_override(cfg, k, v)
+    return cfg

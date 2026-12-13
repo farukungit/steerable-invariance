@@ -137,14 +137,22 @@ def summarize(per_setting: Dict[str, Dict], names: Sequence[str], heldout: Seque
 def evaluate_settings(embed_fn: EmbedFn, ho: Dict, settings: Sequence[str],
                       heldout: Sequence[str] = (), batch_size: int = 500, device="cpu",
                       alphas=Mx.DEFAULT_ALPHAS, include_ood: bool = True,
-                      noise_setting: Optional[str] = None, log=print) -> Dict:
+                      noise_setting: Optional[str] = None, log=print,
+                      c_independent: bool = False) -> Dict:
+    """Score every setting. c_independent=True (unconditioned models) embeds and scores once
+    and reuses the numbers for every setting; only the fidelity to each c then differs."""
+    import copy
+
     names = ho["meta"]["names"]
     per_setting: Dict[str, Dict] = {}
     noise = None
     t0 = time.time()
+    cache = None
     for i, s in enumerate(settings):
-        emb = embed_setting(embed_fn, ho, str_to_bits(s), batch_size, device, include_ood)
-        per_setting[s] = score_setting(emb, ho, alphas)
+        if cache is None or not c_independent:
+            emb = embed_setting(embed_fn, ho, str_to_bits(s), batch_size, device, include_ood)
+            cache = score_setting(emb, ho, alphas)
+        per_setting[s] = copy.deepcopy(cache)
         if noise_setting is not None and s == noise_setting:
             noise = noise_floor(emb, ho, alphas)
         if log and (i % 8 == 0 or i == len(settings) - 1):
@@ -230,3 +238,110 @@ def write_reports(res: Dict, out_dir: str, title: str = "Results") -> None:
     plot_noninterference(nim, res["names"], os.path.join(out_dir, "noninterference.png"),
                          caption=f"Held-out test-split pairs; each cell averages {n_base} base settings.")
     plot_fidelity(res["settings"], os.path.join(out_dir, "fidelity.png"), res["heldout_settings"])
+
+
+# --------------------------------------------------------------------------- model wrappers
+def model_embed_fn(model, method: str = "steerable") -> EmbedFn:
+    """Wrap a trained network as embed_fn(x in [0, 1], c) -> z."""
+    from .model import normalize_input
+
+    def fn(x: torch.Tensor, c: List[float]) -> torch.Tensor:
+        xin = normalize_input(x)
+        if method == "steerable":
+            return model(xin, torch.tensor(c, device=x.device).expand(x.shape[0], -1))
+        if method == "subspace":
+            return model.embed(xin, torch.tensor(c, device=x.device))
+        return model(xin)                       # unconditioned: c has no effect by construction
+    return fn
+
+
+@torch.no_grad()
+def cka_bit_flips(model, ho: Dict, n: int = 500, device="cpu") -> Dict[str, Dict[str, float]]:
+    """Layer-wise CKA between f(x; 0...0) and f(x; e_k) on the same test images, per bit k,
+    plus 0...0 vs 1...1. Values below 1 mean the control changes that layer's activations."""
+    from .cka import layerwise_cka
+    from .model import normalize_input
+
+    names = ho["meta"]["names"]
+    K = len(names)
+    x = normalize_input(to_float(ho["x"][:n].to(device)))
+
+    def feats(c):
+        cc = torch.tensor(c, device=device).expand(x.shape[0], -1)
+        _, f = model(x, cc, return_feats=True)
+        return {k: v.float().cpu() for k, v in f.items()}
+
+    base = feats([0.0] * K)
+    out = {}
+    for k, name in enumerate(names):
+        c = [0.0] * K
+        c[k] = 1.0
+        out[f"flip {name}"] = layerwise_cka(base, feats(c))
+    out["all 0 vs all 1"] = layerwise_cka(base, feats([1.0] * K))
+    return out
+
+
+def select_settings(spec: str, K: int, heldout: Sequence[str]) -> List[str]:
+    from .transforms import all_settings
+    every = all_settings(K)
+    if spec == "all":
+        return every
+    if spec == "heldout":
+        return list(heldout)
+    if spec.startswith("sample:"):          # sample:N -> N seen settings + all held-out
+        rng = np.random.default_rng(0)
+        seen = [s for s in every if s not in heldout]
+        pick = sorted(rng.choice(len(seen), int(spec.split(":")[1]), replace=False))
+        return [seen[i] for i in pick] + list(heldout)
+    return spec.split(",")
+
+
+def main():
+    import argparse
+
+    from .data import ensure_heldout
+    from .train import load_model
+    from .utils import add_set_arg, apply_sets, get_device, load_config
+
+    ap = argparse.ArgumentParser(description="Run the verification suite on a trained model")
+    ap.add_argument("--ckpt", required=True, help="model.pt (or last.pt) written by sinv.train")
+    ap.add_argument("--config", default=None, help="config for the held-out set (default: the checkpoint's)")
+    ap.add_argument("--settings", default="all", help="all | heldout | sample:N | comma list of bit strings")
+    ap.add_argument("--out", default=None, help="output folder (default eval.out_dir)")
+    ap.add_argument("--no-ood", action="store_true")
+    ap.add_argument("--device", default="auto")
+    add_set_arg(ap)
+    args = ap.parse_args()
+
+    device = get_device(args.device)
+    model, ck_cfg = load_model(args.ckpt, device)
+    cfg = apply_sets(load_config(args.config) if args.config else ck_cfg, args.set)
+    method = ck_cfg["train"].get("method", "steerable")
+    ho = ensure_heldout(cfg)
+    names = ho["meta"]["names"]
+    heldout = cfg["controls"].get("heldout", [])
+    # an unconditioned model gives the same embedding for every c; scoring it against every
+    # setting shows how far a single fixed representation is from each requirement
+    settings = select_settings(args.settings, len(names), heldout)
+    out_dir = args.out or cfg["eval"]["out_dir"]
+    ev = cfg["eval"]
+    res = evaluate_settings(model_embed_fn(model, method), ho, settings, heldout,
+                            ev.get("batch_size", 500), device, ev.get("ridge_alphas", Mx.DEFAULT_ALPHAS),
+                            include_ood=not args.no_ood, noise_setting=settings[0],
+                            c_independent=method not in ("steerable", "subspace"))
+    res["method"] = method
+    res["ckpt"] = args.ckpt
+    if method == "steerable":
+        from .plots import plot_cka
+        cka = cka_bit_flips(model, ho, ev.get("cka_n", 500), device)
+        res["cka"] = cka
+        os.makedirs(out_dir, exist_ok=True)
+        plot_cka(cka, os.path.join(out_dir, "cka.png"),
+                 "Layer-wise CKA, f(x; 000000) vs one bit flipped (test images)")
+    write_reports(res, out_dir, title=f"Verification: {method} ({os.path.basename(args.ckpt)})")
+    print(f"[eval] wrote {out_dir}")
+    print(results_markdown(res).split("## Every setting")[0])
+
+
+if __name__ == "__main__":
+    main()

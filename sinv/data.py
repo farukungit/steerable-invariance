@@ -22,7 +22,7 @@ from typing import Dict, Tuple
 import torch
 
 from .transforms import TransformSet
-from .utils import load_config
+from .utils import add_set_arg, apply_sets, load_config
 
 
 # --------------------------------------------------------------------------- raw data
@@ -46,10 +46,13 @@ def load_split(dataset: str, train: bool, root: str = "data") -> Tuple[torch.Ten
         return x, y
     if dataset == "fmnist":
         ds = torchvision.datasets.FashionMNIST(root, train=train, download=True)
-        g = ds.data.float() / 255.0                                  # (N, 28, 28)
-        g = torch.nn.functional.pad(g, (2, 2, 2, 2))                 # -> 32x32
-        col = _tint_colors(len(g), seed=7 if train else 8)
-        x = (g.unsqueeze(1) * col.view(-1, 3, 1, 1) * 255.0).round().to(torch.uint8)
+        n = len(ds.data)
+        col = _tint_colors(n, seed=7 if train else 8)
+        x = torch.empty(n, 3, 32, 32, dtype=torch.uint8)
+        # chunked: the full float tensor (~0.7 GB) exhausts memory on small machines
+        for s in range(0, n, 5000):
+            g = torch.nn.functional.pad(ds.data[s:s + 5000].float() / 255.0, (2, 2, 2, 2))
+            x[s:s + 5000] = (g.unsqueeze(1) * col[s:s + 5000].view(-1, 3, 1, 1) * 255.0).round().to(torch.uint8)
         return x, ds.targets.clone().long()
     raise ValueError(f"unknown dataset '{dataset}'")
 
@@ -111,13 +114,21 @@ def load_heldout(path: str) -> Dict:
 
 
 def ensure_heldout(cfg: dict) -> Dict:
-    """Load the held-out set named in the config, building it from the test split if absent."""
+    """Load the held-out set named in the config, building it if absent. The pairs come from
+    the test split, or with `data.heldout_source: val` from the validation part of the TRAIN
+    split (the designer's verify/fix loop tunes on these so the test split stays untouched)."""
     d = cfg["data"]
     path = d["heldout_path"]
     if os.path.exists(path):
         return load_heldout(path)
     tset = TransformSet.from_config(cfg)
-    x, y = load_split(d["dataset"], train=False, root=d.get("root", "data"))
+    if d.get("heldout_source", "test") == "val":
+        from .train import split_train_val
+        x, y = load_split(d["dataset"], train=True, root=d.get("root", "data"))
+        _, va = split_train_val(len(x), d.get("val_size", 5000), d.get("split_seed", 0))
+        x, y = x[va], y[va]
+    else:
+        x, y = load_split(d["dataset"], train=False, root=d.get("root", "data"))
     obj = build_heldout(x, y, tset, d["n_base"], d["n_pairs"], d["n_unrelated"], d["n_ood"],
                         d.get("heldout_seed", 1234))
     save_heldout(obj, path)
@@ -128,8 +139,9 @@ def main():
     ap = argparse.ArgumentParser(description="Build the fixed held-out pair set from the test split")
     ap.add_argument("--config", default="configs/default.yaml")
     ap.add_argument("--force", action="store_true", help="rebuild even if the file exists")
+    add_set_arg(ap)
     args = ap.parse_args()
-    cfg = load_config(args.config)
+    cfg = apply_sets(load_config(args.config), args.set)
     path = cfg["data"]["heldout_path"]
     if args.force and os.path.exists(path):
         os.remove(path)

@@ -1,0 +1,33 @@
+# Smoke test: tinted Fashion-MNIST, tiny network, a few hundred steps on CPU (< 10 min, < 1 GB).
+# Checks that the whole pipeline runs end to end; the numbers mean nothing.
+base: default.yaml
+
+data:
+  dataset: fmnist
+  heldout_path: data/heldout_fmnist_smoke.pt
+  n_base: 500
+  n_pairs: 300
+  n_unrelated: 300
+  n_ood: 100
+  val_size: 1000
+  train_subset: 6000
+
+model:
+  width: 16
+  embed_dim: 32
+  control_hidden: 32
+
+train:
+  epochs: 2
+  batch_size: 64
+  warmup_epochs: 0
+  amp: false
+  device: cpu
+  ckpt_dir: checkpoints/smoke
+  log_every: 25
+  val_n: 300
+
+eval:
+  batch_size: 250
+  cka_n: 200
+  out_dir: results/smoke

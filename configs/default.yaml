@@ -12,6 +12,8 @@ data:
   n_unrelated: 2000         # random unrelated test pairs (denominator of I_k)
   n_ood: 1000               # out-of-range pairs per transformation
   heldout_seed: 1234
+  val_size: 5000            # taken from the TRAIN split for monitoring / the designer loop
+  split_seed: 0
 
 transforms:
   names: [rotation, scale, translation, hue, brightness, blur]
@@ -46,9 +48,11 @@ model:
   control_hidden: 64
   control_type: mlp         # mlp | hyper (used by the designer when K > 8)
   film_from_block: 0        # FiLM in every residual block, starting at the first
-  probe_hidden: 128
+  probe_hidden: 0           # 0 = linear heads g_k, the same function class as the ridge probe
 
 train:
+  method: steerable         # steerable | fixed | plain | subspace (see sinv/train.py)
+  fixed_setting: "000000"   # used by method=fixed
   epochs: 60
   batch_size: 256
   lr: 1.0e-3
@@ -57,10 +61,15 @@ train:
   amp: true
   control_sampling: per_sample   # per_sample | per_batch
   lambda_cls: 1.0
-  lambda_inv: 1.0
+  lambda_inv: 5.0           # 5 vs 1 chosen on a FMNIST pilot (README, design decision 10)
+  lambda_resp: 5.0          # respond hinge: d >= margin * magnitude(theta) when the bit is 1
+  margin: 0.5
+  lambda_adv: 0.0           # linear adversary on ignored pairs: no gain in the pilot, off
   lambda_sen: 1.0
   lambda_var: 1.0
   sen_loss: smooth_l1
+  grad_clip: 5.0
+  val_n: 1000
   hflip: true
   num_workers: 2
   ckpt_dir: checkpoints/main
