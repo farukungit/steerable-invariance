@@ -69,6 +69,51 @@ content probe.
 8. **No base crop augmentation by default** (horizontal flip only): random crops are a
    translation and would push translation invariance regardless of the control bit.
 
+9. **The planned loss has a degenerate solution; a respond hinge fixes it.** With only
+   "pull ignored pairs together" plus "predict θ when the bit is 1", one c-independent
+   embedding satisfies both: pair distances small but θ still linearly decodable. In a CPU
+   pilot (FMNIST, 5 epochs) I and S were identical for c = 0 and c = 1 (gap ≤ 0.015) and the
+   FiLM scales for the two settings differed by ~0.04; λ_inv = 10 destabilised training
+   (accuracy 0.1–0.2) without separating them. Two additions were tested: (A) a hinge on
+   responded pairs, relu(m·r(θ) − d)², asking the embedding to move by at least a margin
+   m = 0.5 times the normalised magnitude r(θ) ∈ [0, 1] of the transformation; (B) A plus a
+   linear adversary that tries to read θ from ignored pairs. On the GPU pilot below, A
+   separates the two modes; B gave no extra gain on CPU and costs a second head per factor,
+   so it is implemented (`train.lambda_adv`) but off.
+10. **Loss weights from a pilot, not from the test set.** Fashion-MNIST (tinted), width 32,
+    12 epochs, RTX 3050 laptop GPU, scored on held-out pairs over 16 settings (8 seen,
+    8 held-out); λ_inv = λ_resp:
+
+    | | I ignored | I responded | S ignored | S responded | acc | max off-diag M_I / M_S |
+    |---|---|---|---|---|---|---|
+    | λ = 1 | 0.877 | 0.782 | 0.881 | 0.976 | 0.916 | 0.034 / 0.32 |
+    | λ = 5 | 0.928 | 0.695 | 0.588 | 0.971 | 0.918 | 0.037 / 0.20 |
+
+    Means over all (setting, factor) cells with that bit value, hue excluded (see 15).
+    λ = 5 widens the ignore/respond gap from 0.10 to 0.23 in I and from 0.10 to 0.38 in S
+    at no accuracy cost, and held-out settings behave like seen ones (S responded 0.79 vs
+    0.83, I ignored 0.94 vs 0.93), so it is the default. Ignored factors stay partly
+    decodable (S 0.59): the representation is not fully invariant, and the report says so. The Designer's verify/fix loop can change it per
+    request, on validation pairs only.
+11. **Scale-free distances in the loss.** Pair distances are divided by the (stop-gradient)
+    rms distance between unrelated images in the batch, so "small" and "large" are relative
+    to how far apart different images are. Without this the network can satisfy the
+    invariance term by shrinking the whole embedding; a VICReg-style variance hinge guards
+    the same failure from the other side.
+12. **Validation split from TRAIN.** 5,000 training images are held back
+    (`data.val_size`); per-epoch monitoring and the Designer's verify/fix loop use pairs built
+    from them. The test split is touched once per final model.
+13. **Linear sensitivity heads.** The training heads g_k are linear, the same function class
+    as the ridge probe that measures S_k, so the training objective and the metric agree.
+14. **Per-sample controls.** Each sample in a batch gets its own c drawn from the 56 training
+    settings, and one random transformation k; FiLM sees all settings in every step.
+15. **Known limitation: hue sensitivity is not linearly decodable on tinted FMNIST.** S_hue
+    stays ≈ −0.08 for both bit values, although I_hue drops from 0.97 to 0.60 when the bit
+    is 1 (the embedding moves, but not linearly in θ). The tint hue is uniform on the
+    circle, so θ is an angular difference whose relation to the endpoint features wraps
+    around; a linear read-out cannot represent it. CIFAR-10 hues are concentrated (sky,
+    foliage), which the main run will show; the report gives S_hue as measured.
+
 ## Repository layout
 
 ```
