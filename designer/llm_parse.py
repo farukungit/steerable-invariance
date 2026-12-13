@@ -78,23 +78,26 @@ def keyword_parse(text: str) -> dict:
         obj["dataset"] = "cifar10"
     hits = _find_names(t)
     # clause boundaries: sentence ends and ", but/and/while"; each name reads its own clause
-    bounds = [0] + [m.end() for m in re.finditer(r"[.;\n]|,\s*(?:but|and|while)\s", t)] + [len(t)]
-    for pos, name in hits:
-        i = max(j for j in range(len(bounds) - 1) if bounds[j] <= pos)
-        clause = t[bounds[i]:bounds[i + 1]]
+    bounds = [0] + [m.end() for m in re.finditer(r"[.;\n]|,\s*(?:but|and|while)\s|\s(?:but|while|whereas)\s", t)] + [len(t)]
+    commas = sorted(set(bounds + [m.end() for m in re.finditer(r",", t)]))
+
+    def control_in(cuts, pos):
+        i = max(j for j in range(len(cuts) - 1) if cuts[j] <= pos)
+        clause, rel = t[cuts[i]:cuts[i + 1]], pos - cuts[i]
         # the control word closest before the name wins ("ignore brightness, be sensitive to
         # colour"); failing that, the closest after it
-        rel = pos - bounds[i]
         kw = [(m.start(), c) for c, pat in (("switchable", _SWITCH), ("ignore", _IGNORE), ("respond", _RESPOND))
               for m in re.finditer(pat, clause)]
         before = [k for k in kw if k[0] < rel]
         after = [k for k in kw if k[0] > rel]
-        if before:
-            ctl = max(before)[1]
-        elif after:
-            ctl = min(after)[1]
-        else:                       # nothing said: the designer's default is a switchable bit
-            ctl = "switchable"
+        return clause, (max(before)[1] if before else min(after)[1] if after else None)
+
+    for pos, name in hits:
+        # a comma-separated part with its own control word decides ("respond to hue, rotation
+        # switchable"); a bare list item inherits from its clause ("ignore rotation, scale")
+        _, ctl = control_in(commas, pos)
+        clause, wide = control_in(bounds, pos)
+        ctl = ctl or wide or "switchable"   # nothing said: the designer's default is switchable
         entry = {"name": name, "control": ctl}
         m = re.search(r"(?:\+-|±|up to|within|by)?\s*(\d+(?:\.\d+)?)\s*(?:°|deg|degrees|px|pixels?)", clause)
         if m and name in ("rotation", "translation"):

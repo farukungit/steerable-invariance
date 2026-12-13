@@ -112,3 +112,16 @@ def test_parse_text_without_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     obj, how = parse_text("toggle hue and blur")
     assert "keyword" in how and {t["name"] for t in obj["transformations"]} == {"hue", "blur"}
+
+
+def test_keyword_parser_clauses():
+    def ctl(text):
+        return {t["name"]: t["control"] for t in keyword_parse(text)["transformations"]}
+    # a comma part with its own control word decides
+    assert ctl("ignore brightness, respond to hue, rotation switchable") == \
+        {"brightness": "ignore", "hue": "respond", "rotation": "switchable"}
+    # bare list items inherit from their clause; "but" starts a new one
+    assert ctl("ignore rotation, scale and blur but respond to hue") == \
+        {"rotation": "ignore", "scale": "ignore", "blur": "ignore", "hue": "respond"}
+    assert ctl("I want to toggle rotation and scale, ignore blur") == \
+        {"rotation": "switchable", "scale": "switchable", "blur": "ignore"}
