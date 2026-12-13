@@ -1,0 +1,12 @@
+# The main experiment: all six transformations switchable at test time.
+task: classification
+dataset: cifar10
+transformations:
+  - {name: rotation, range: [-45, 45], control: switchable}
+  - {name: scale, range: [0.75, 1.25], control: switchable}
+  - {name: translation, range: [-4, 4], control: switchable}
+  - {name: hue, range: [-0.4, 0.4], control: switchable}
+  - {name: brightness, range: [0.6, 1.4], control: switchable}
+  - {name: blur, range: [0.0, 1.5], control: switchable}
+targets: {I_ignore: 0.85, S_respond: 0.6, max_interference: 0.05, min_accuracy: 0.8}
+budget: {gpu: T4, hours: 3}

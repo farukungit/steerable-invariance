@@ -1,0 +1,13 @@
+# A colour-sensitive task (e.g. sorting objects by colour under changing light):
+# always ignore illumination, always respond to hue, and keep geometry switchable.
+task: classification
+dataset: cifar10
+transformations:
+  - {name: hue, range: [-0.3, 0.3], control: respond}
+  - {name: brightness, range: [0.5, 1.5], control: ignore}
+  - {name: rotation, range: [-30, 30], control: switchable}
+  - {name: translation, range: [-4, 4], control: switchable}
+  - {name: blur, control: switchable}
+targets: {I_ignore: 0.85, S_respond: 0.5, max_interference: 0.05, min_accuracy: 0.8}
+budget: {gpu: T4, hours: 1}
+notes: ["hue range narrower than default so that colour classes stay distinguishable"]
