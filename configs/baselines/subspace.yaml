@@ -1,0 +1,7 @@
+# Baseline 4: LooC-style subspace masking (sinv/baselines.py).
+base: ../default.yaml
+train:
+  method: subspace
+  ckpt_dir: checkpoints/subspace
+eval:
+  out_dir: results/subspace

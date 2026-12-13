@@ -1,0 +1,9 @@
+# Baseline 5 (ablation): the steerable model without the respond side
+# (lambda_sen = lambda_resp = 0), i.e. only "ignore" is trained.
+base: ../default.yaml
+train:
+  lambda_sen: 0.0
+  lambda_resp: 0.0
+  ckpt_dir: checkpoints/no_sensitivity
+eval:
+  out_dir: results/no_sensitivity

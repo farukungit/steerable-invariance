@@ -1,0 +1,8 @@
+# Baseline 3: one unconditioned model trained only for c = 110010.
+base: ../default.yaml
+train:
+  method: fixed
+  fixed_setting: "110010"
+  ckpt_dir: checkpoints/fixed_110010
+eval:
+  out_dir: results/fixed_110010

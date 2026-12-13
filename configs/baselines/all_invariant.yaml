@@ -1,0 +1,8 @@
+# Baseline 2: unconditioned, invariant to all six transformations.
+base: ../default.yaml
+train:
+  method: fixed
+  fixed_setting: "000000"
+  ckpt_dir: checkpoints/all_invariant
+eval:
+  out_dir: results/all_invariant

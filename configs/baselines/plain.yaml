@@ -1,0 +1,7 @@
+# Baseline 1: unconditioned, classification only (no pair losses; flips only).
+base: ../default.yaml
+train:
+  method: plain
+  ckpt_dir: checkpoints/plain
+eval:
+  out_dir: results/plain
