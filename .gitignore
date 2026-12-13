@@ -22,3 +22,6 @@ runs/
 # gradio
 .gradio/
 flagged/
+
+# built notebooks
+dist/
