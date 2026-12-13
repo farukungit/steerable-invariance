@@ -8,7 +8,9 @@ pair). The control enters every residual block through FiLM, so it changes the a
 representation, not a read-out. A requirements-driven Designer proposes the architecture and
 training strategy, trains, verifies against acceptance thresholds and adjusts.
 
-> Status: work in progress (milestone M1: transforms, held-out pairs, verification suite).
+> Status: code, tests, designer and demo app complete; validated on a Fashion-MNIST pilot
+> (numbers below). The CIFAR-10 main runs (3 seeds + baselines) are run with
+> `notebooks/colab_train.ipynb`; their tables are produced by `sinv.aggregate`.
 
 ## Quick start (local, CPU or small GPU)
 
@@ -16,9 +18,63 @@ training strategy, trains, verifies against acceptance thresholds and adjusts.
 python -m venv .venv
 .venv/Scripts/activate            # Windows; `source .venv/bin/activate` elsewhere
 pip install -r requirements.txt
-pytest                            # unit tests, about a minute on CPU
-python -m sinv.data --config configs/default.yaml   # builds the held-out CIFAR-10 test pairs
+pytest                            # 68 tests, a few minutes on CPU
+python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
+python app.py --ckpt checkpoints/<run>/model.pt --results results/<run>      # demo, CPU is fine
 ```
+
+## Running it
+
+| step | command |
+|---|---|
+| held-out test pairs (once) | `python -m sinv.data --config configs/default.yaml` |
+| train the main model | `python -m sinv.train --config configs/default.yaml --set seed=0` |
+| train a baseline | `python -m sinv.train --config configs/baselines/<name>.yaml` |
+| verify | `python -m sinv.evaluate --ckpt checkpoints/<run>/model.pt --out results/<run>` |
+| seeds -> mean, 95% CI | `python -m sinv.aggregate --results results --out results/summary` |
+| designer, end to end | `python -m designer.run --req requirements_examples/cifar_six.yaml` |
+| designer, free text | `python -m designer.run --text "ignore rotation up to 30 degrees, respond to hue, 1 hour on a T4"` |
+| demo | `python app.py --ckpt ... --results ...` |
+
+Any config entry can be overridden with `--set key=value` (YAML value), e.g.
+`--set train.epochs=1 --set data.train_subset=2000` for a smoke run. Training writes
+`<ckpt_dir>/last.pt` atomically after every epoch and resumes from it.
+
+**Real training runs on Colab** (`notebooks/colab_train.ipynb`, T4): it mounts Drive, keeps
+checkpoints, the held-out set and results there, skips finished runs and resumes interrupted
+ones. A width-64 run of 60 epochs takes about 70 min on a T4; the three main seeds take
+~3.5 h, the 11 baselines ~13 h (split over sessions, or use an A100). The same notebook has a
+cell that runs the designer loop.
+
+## Method
+
+`f(x; c)` is a CIFAR ResNet-18 (`sinv/model.py`) whose BatchNorm outputs in every residual
+block are modulated by FiLM, `γ(c) ⊙ h + β(c)`, with γ, β produced from the control bits
+c ∈ {0,1}^6 by a small MLP (zero-initialised, so the network starts as an ordinary ResNet).
+Each minibatch sample gets its own c (from the 56 training settings) and one random
+transformation k with a random parameter θ. With d the pair distance divided by the rms
+distance between unrelated images in the batch, the loss is
+
+```
+L = CE(classifier(z), y)
+  + λ_inv  · d²                         on pairs whose bit c_k = 0   (ignore)
+  + λ_resp · relu(m · r(θ) − d)²         on pairs whose bit c_k = 1   (respond: move with θ)
+  + λ_sen  · ‖g_k([z, z′, z − z′]) − θ‖²  on pairs whose bit c_k = 1   (θ linearly decodable)
+  + λ_var  · VICReg variance hinge
+```
+
+with m = 0.5, r(θ) ∈ [0, 1] the normalised size of the transformation, linear heads g_k and
+λ_inv = λ_resp = 5, λ_sen = λ_var = 1 (decisions 9-13). Eight control settings are never
+used in training and test compositional generalisation.
+
+**Baselines** (`configs/baselines/`, `sinv/baselines.py`): (1) `plain`, classification only,
+no pair losses (no augmentation beyond flips); (2) `all_invariant`, one unconditioned model
+invariant to all six; (3) `fixed_<c>`, one unconditioned model per setting, for six
+representative settings including two held-out ones; (4) `subspace`, LooC-style: one
+unconditioned network with an invariant head and one head per transformation, steered by
+masking subspaces; (5) `no_sensitivity`, the steerable model with λ_sen = λ_resp = 0. The
+comparison asks whether one FiLM-conditioned network matches dedicated models and whether
+conditioning beats masking a fixed representation.
 
 ## Verification protocol (implemented in `sinv/metrics.py`, `sinv/evaluate.py`)
 
@@ -35,6 +91,58 @@ content probe.
 | content | logistic-regression probe accuracy per setting (stratified 50/50 split) |
 | compositional generalisation | all of the above on 8 control settings never used in training vs the 56 seen ones |
 | representation change | layer-wise linear CKA between activations under settings that differ in one bit |
+
+**Representation change.** Steering is not a read-out trick: the app and the CKA plots
+compare the activations of every block under settings that differ in one bit. CKA < 1 in the
+intermediate layers means the computation itself changes with the control, which a masked
+or re-weighted output (baseline 4) cannot do.
+
+## The Designer (`designer/`)
+
+Input: a requirements YAML (`requirements_examples/`) or a sentence. Free text is parsed by
+Gemini when `GEMINI_API_KEY` is set (model from `GEMINI_MODEL`), otherwise by a keyword
+parser. The key is read from the environment only. Output, in `designs/<name>/`:
+`config.yaml` (resolved, runnable with `sinv.train`) and `design_report.md`, one row per
+decision with its reason, plus the per-round verify/fix table after training.
+
+Rules (`designer/rules.py`): ranges and out-of-range intervals from the request; circular
+mask only when a geometric transformation is present; transformations marked `ignore` or
+`respond` get a fixed bit, only `switchable` ones a control; held-out settings searched to
+meet the constraints of decision 6 (none if fewer than four switchable bits); width and
+epochs from the GPU and hours (width 64 if at least 30 epochs fit, else 32); λ_inv doubled
+for an invariance target ≥ 0.95.
+
+Loop: train → evaluate on **validation** pairs (from the training split) → compare with the
+targets → fix and continue from the last checkpoint for 25% of the main epochs at 0.3× the
+learning rate, at most two extra rounds. Fixes: invariance short → λ_inv × 2; sensitivity
+short → λ_sen, λ_resp × 2; interference too high → λ_inv, λ_resp × 1.5; accuracy short →
+all pair weights × 0.7. The test pairs are used once, for the final report. Targets that are
+still missed are listed as not met.
+
+## Demo app (`app.py`)
+
+Gradio, runs on CPU (~0.6 s per query). For each transformation: an Ignore/Respond switch
+and a slider for its parameter. The app shows the query image and its transformed version,
+the embedding distance per transformation (bars), the parameter decoded by the sensitivity
+head, the top-8 neighbours of the transformed query in a 2,000-image gallery embedded under
+the current setting, the measured I/S row for that setting from `results.json`, the
+non-interference heatmap, and a marker when the setting is one of the 8 held out from
+training. Switching a control re-embeds with the same weights; nothing is retrained.
+
+## Pilot results (tinted Fashion-MNIST, RTX 3050 laptop GPU)
+
+Width 32, 12 epochs, scored on held-out test pairs over 16 settings (8 seen, 8 held-out).
+Full outputs: `results/pilot_fmnist_lam1/`, `results/pilot_fmnist_lam5/`.
+
+| | I ignored | I responded | S ignored | S responded | acc | max off-diag M_I / M_S |
+|---|---|---|---|---|---|---|
+| λ = 1 | 0.877 | 0.782 | 0.881 | 0.976 | 0.916 | 0.034 / 0.32 |
+| λ = 5 (default) | 0.928 | 0.695 | 0.588 | 0.971 | 0.918 | 0.037 / 0.20 |
+
+Held-out vs seen settings (λ = 5): I ignored 0.939 vs 0.932, S responded 0.787 vs 0.833.
+Interference: the largest off-diagonal effect is on sensitivity. Flipping the brightness or
+scale bit lowers rotation S by 0.20 and 0.16, from 16 settings, so these are noisy estimates;
+invariance interference stays below 0.04. Hue is excluded from the means (decision 15).
 
 ## Design decisions
 
@@ -117,7 +225,15 @@ content probe.
 ## Repository layout
 
 ```
-sinv/        transforms, data, metrics, evaluation, CKA, plots (model and training follow)
-configs/     default.yaml (main experiment)
-tests/       pytest suite
+sinv/          transforms, data and held-out pairs, model (FiLM ResNet-18), losses, training,
+               baselines, metrics, CKA, evaluation, plots, seed aggregation
+designer/      requirements schema, LLM / keyword parsing, rule engine, run loop
+configs/       default.yaml (main experiment), smoke.yaml, baselines/
+requirements_examples/   two requirement files for the designer
+designs/       designer outputs (dry runs of the two examples)
+results/       pilot results (FMNIST); CIFAR-10 results come from the notebook
+notebooks/     colab_train.ipynb
+app.py         Gradio demo
+docs/          tech_note.md (method, results, related work), demo_script.md
+tests/         pytest suite
 ```
