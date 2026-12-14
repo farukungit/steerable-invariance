@@ -20,7 +20,8 @@ def tiny_cfg(tmp_path, method, **extra):
     return apply_sets(load_config("configs/smoke.yaml"), sets)
 
 
-@pytest.mark.parametrize("method,extra", [("steerable", {}), ("plain", {}),
+@pytest.mark.parametrize("method,extra", [("steerable", {}), ("steerable", {"train.lambda_noint": 2.0}),
+                                          ("plain", {}),
                                           ("fixed", {"train.fixed_setting": "'101000'"}), ("subspace", {})])
 def test_method_trains_and_loads(tmp_path, method, extra):
     path = train(tiny_cfg(tmp_path, method, **extra), log=lambda *_: None)

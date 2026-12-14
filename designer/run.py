@@ -79,9 +79,9 @@ def write_report(path: str, design: rules.Design, source: str, rounds: List[Dict
                              "pass" if ok else "FAIL"])
         L += [_md_table(rows, ["round", "target", "value", "required", "status"]), ""]
         L += [_md_table([[str(r["round"]), str(r["train"]["epochs"]),
-                          *(f"{r['train'].get(k, 0):g}" for k in ("lambda_inv", "lambda_resp", "lambda_sen")),
+                          *(f"{r['train'].get(k, 0):g}" for k in ("lambda_inv", "lambda_resp", "lambda_sen", "lambda_noint")),
                           os.path.basename(os.path.dirname(r["ckpt"]))] for r in rounds],
-                        ["round", "epochs", "lambda_inv", "lambda_resp", "lambda_sen", "checkpoint"]), ""]
+                        ["round", "epochs", "lambda_inv", "lambda_resp", "lambda_sen", "lambda_noint", "checkpoint"]), ""]
         for r in rounds:
             if r.get("actions"):
                 L += [f"Round {r['round']} -> {r['round'] + 1}: " +
@@ -89,10 +89,12 @@ def write_report(path: str, design: rules.Design, source: str, rounds: List[Dict
         last = rounds[-1]
         if not all(ok for _, _, ok in last["verdict"].values()):
             failed = [k for k, (_, _, ok) in last["verdict"].items() if not ok]
-            L += [f"Not met after the last round: {', '.join(failed)}. The final model is "
-                  "reported as is, with the test-split numbers below.", ""]
+            L += [f"Not met after the last round: {', '.join(failed)}.", ""]
     if final:
         h = final["headline"]
+        if "round" in final:
+            L += [f"Kept round {final['round']}: fewest failed targets on validation, then the "
+                  "smallest relative miss (a later fix round is not always better).", ""]
         L += ["## Final model on the test split", "",
               _md_table([[k, f"{v:.3f}"] for k, v in h.items()], ["metric", "value"]), "",
               f"Full verification report: `{final['out_dir']}/results.md` (heatmaps, CKA, every setting).", ""]
@@ -210,14 +212,17 @@ def main(argv=None):
         rec["actions"] = acts
         write_report(report, design, source, rounds)
 
+    best = rules.best_round(rounds)
+    ckpt = rounds[best]["ckpt"]
+    print(f"[designer] keeping round {best} (fewest failed targets, smallest miss)")
     final_dir = os.path.join("results", name)
     h = _evaluate(ckpt, cfg, "all", final_dir, args.device, ood=True)
-    final_cfg = {**cfg, "train": cur["train"]}
+    final_cfg = {**cfg, "train": rounds[best]["train"]}
     with open(cfg_path, "w", encoding="utf-8") as f:
         yaml.safe_dump(final_cfg, f, sort_keys=False)
     with open(os.path.join(out, "rounds.json"), "w", encoding="utf-8") as f:
         json.dump([{k: v for k, v in r.items() if k != "actions"} for r in rounds], f, indent=1, default=str)
-    write_report(report, design, source, rounds, {"headline": h, "out_dir": final_dir})
+    write_report(report, design, source, rounds, {"headline": h, "out_dir": final_dir, "round": best})
     print(f"[designer] final model {ckpt}; report {report}")
 
 

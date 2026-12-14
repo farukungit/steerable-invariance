@@ -67,6 +67,8 @@ train:
   lambda_adv: 0.0           # linear adversary on ignored pairs: no gain in the pilot, off
   lambda_sen: 1.0
   lambda_var: 1.0
+  lambda_noint: 0.0         # non-interference: (d(c)-d(c'))^2 for one-bit flips; off by default, the designer turns it on (decision 17)
+  noint_frac: 0.5           # share of the batch used for the extra flipped-control forward pass
   sen_loss: smooth_l1
   grad_clip: 5.0
   val_n: 1000

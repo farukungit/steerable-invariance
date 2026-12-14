@@ -134,3 +134,14 @@ def test_check_unmeasured_interference_is_not_a_failure():
     assert v["max_interference"][2]
     v = rules.check({"I_ignored": 0.9, "S_responded": 0.7, "M_I": nan, "M_S": 0.2, "acc": 0.9}, targets)
     assert not v["max_interference"][2] and v["max_interference"][0] == 0.2
+
+
+def test_best_round_prefers_fewer_failures_then_smaller_miss():
+    from designer import rules
+    T = {"I_ignore": 0.85, "S_respond": 0.5, "max_interference": 0.05, "min_accuracy": 0.8}
+    def v(interf, acc=0.9):
+        return {"verdict": rules.check({"I_ignored": 0.9, "S_responded": 0.7, "acc": acc,
+                                         "M_I": interf, "M_S": 0.01}, T)}
+    assert rules.best_round([v(0.186), v(0.218), v(0.266)]) == 0
+    assert rules.best_round([v(0.186), v(0.04)]) == 1
+    assert rules.best_round([v(0.06, acc=0.7), v(0.30)]) == 1

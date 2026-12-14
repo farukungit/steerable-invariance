@@ -255,6 +255,29 @@ def design(req: Requirements, base_cfg: dict, max_fix_rounds: int = 2, name: str
 
 
 # --------------------------------------------------------------------------- verify -> fix
+NOINT_START = 2.0
+
+
+def shortfall(verdict: Dict[str, Tuple[float, float, bool]]) -> Tuple[int, float]:
+    """(failed targets, summed relative miss); lower is better. Used to keep the best round."""
+    n, miss = 0, 0.0
+    for k, (v, tgt, ok) in verdict.items():
+        if ok or not math.isfinite(v):
+            continue
+        n += 1
+        if k == "max_interference":
+            miss += (v - tgt) / max(tgt, 1e-3)
+        else:
+            miss += (tgt - v) / max(abs(tgt), 1e-3)
+    return n, miss
+
+
+def best_round(rounds) -> int:
+    """Index of the round with the fewest failed targets, ties broken by the smaller relative
+    miss and then by the earlier round."""
+    return min(range(len(rounds)), key=lambda i: (*shortfall(rounds[i]["verdict"]), i))
+
+
 def check(metrics: Dict[str, float], targets: Dict[str, float]) -> Dict[str, Tuple[float, float, bool]]:
     """Compare validation metrics with the targets: name -> (value, target, passed)."""
     vals = [abs(v) for v in (metrics.get("M_I"), metrics.get("M_S")) if v is not None and math.isfinite(v)]
@@ -284,11 +307,11 @@ def fix(cfg: dict, verdict: Dict[str, Tuple[float, float, bool]]) -> Tuple[dict,
         acts.append(Decision("fix", f"lambda_sen -> {t['lambda_sen']:g}, lambda_resp -> {t['lambda_resp']:g}",
                              "responded transformations not decodable enough"))
     if not verdict["max_interference"][2]:
-        t["lambda_inv"] = round(t["lambda_inv"] * 1.5, 4)
-        t["lambda_resp"] = round(t["lambda_resp"] * 1.5, 4)
-        acts.append(Decision("fix", f"lambda_inv -> {t['lambda_inv']:g}, lambda_resp -> {t['lambda_resp']:g}",
-                             "flipping one bit moves other transformations' I/S: tighten both per-bit terms "
-                             "so each bit's behaviour is pinned regardless of the others"))
+        cur = float(t.get("lambda_noint", 0.0) or 0.0)
+        t["lambda_noint"] = round(cur * 2, 4) if cur > 0 else NOINT_START
+        acts.append(Decision("fix", f"lambda_noint -> {t['lambda_noint']:g}",
+                             "flipping one bit moves other transformations' pair distances: penalise that "
+                             "change directly (raising the per-bit weights made it worse, README decision 17)"))
     if not verdict["min_accuracy"][2]:
         for k in ("lambda_inv", "lambda_sen", "lambda_resp"):
             t[k] = round(t[k] * 0.7, 4)

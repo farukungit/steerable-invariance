@@ -28,7 +28,7 @@ from typing import Dict, List, Optional
 import torch
 
 from .data import load_split, to_float
-from .losses import steerable_loss
+from .losses import noninterference_loss, steerable_loss
 from .model import build_model, count_params, normalize_input
 from .transforms import TransformSet, all_settings, str_to_bits
 from .utils import add_set_arg, apply_sets, get_device, load_config, set_seed
@@ -70,6 +70,23 @@ class ControlSampler:
         fixed = t.get("fixed_setting", "0" * K)
         self.fixed = torch.tensor(str_to_bits(fixed), device=device)
         self.K, self.device = K, device
+        self.pow2 = 2 ** torch.arange(K - 1, -1, -1, device=device)
+        self.allowed = torch.zeros(2 ** K, dtype=torch.bool, device=device)
+        self.allowed[(self.settings.long() * self.pow2).sum(1)] = True
+
+    def flip_partner(self, c: torch.Tensor, ks: torch.Tensor):
+        """For each sample, c with one bit j != ks flipped such that the result is a training
+        setting (not held out, fixed bits respected); j uniform over the allowed bits.
+        Returns (c', valid)."""
+        B, K = c.shape
+        eye = torch.eye(K, dtype=c.dtype, device=c.device)
+        cand = (c[:, None, :] + eye[None]) % 2                          # (B, K, K): bit j flipped
+        ok = self.allowed[(cand.long() * self.pow2).sum(-1)]                 # (B, K)
+        ok[torch.arange(B, device=c.device), ks] = False
+        valid = ok.any(1)
+        score = torch.rand(B, K, device=c.device).masked_fill(~ok, -1.0)
+        c2 = cand[torch.arange(B, device=c.device), score.argmax(1)]
+        return torch.where(valid[:, None], c2, c), valid
 
     def __call__(self, B: int) -> torch.Tensor:
         if self.method in ("fixed", "plain", "subspace"):
@@ -192,9 +209,13 @@ def train(cfg: dict, log=print) -> str:
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     lam = {"cls": t.get("lambda_cls", 1.0), "inv": t.get("lambda_inv", 1.0),
            "sen": t.get("lambda_sen", 1.0), "var": t.get("lambda_var", 1.0),
-           "resp": t.get("lambda_resp", 0.0), "adv": t.get("lambda_adv", 0.0)}
+           "resp": t.get("lambda_resp", 0.0), "adv": t.get("lambda_adv", 0.0),
+           "noint": t.get("lambda_noint", 0.0)}
     if method == "plain":
         lam.update(inv=0.0, sen=0.0, var=0.0, resp=0.0, adv=0.0)
+    if method != "steerable":
+        lam["noint"] = 0.0
+    n_noint = max(64, int(round(t.get("noint_frac", 0.5) * t["batch_size"])))
 
     if t.get("init_from"):                  # warm start (designer fix rounds): weights only
         model.load_state_dict(torch.load(t["init_from"], map_location="cpu", weights_only=False)["model"])
@@ -251,6 +272,14 @@ def train(cfg: dict, log=print) -> str:
                     logits = model.cls(zz)
                     out = steerable_loss(model, z, zt, *logits.chunk(2), y, c, ks, th, dm, lam,
                                          t.get("sen_loss", "smooth_l1"), mag, t.get("margin", 0.5))
+                    if lam["noint"] > 0:
+                        n = min(n_noint, len(idx))
+                        c2, valid = sampler.flip_partner(c[:n], ks[:n])
+                        zz2 = model(normalize_input(torch.cat([x[:n], xt[:n]])), torch.cat([c2, c2]))
+                        z2, zt2 = zz2.chunk(2)
+                        l_ni = noninterference_loss(z, zt, z2, zt2, valid)
+                        out["loss"] = out["loss"] + lam["noint"] * l_ni
+                        out["noint"] = l_ni.detach()
             opt.zero_grad(set_to_none=True)
             scaler.scale(out["loss"]).backward()
             scaler.unscale_(opt)
@@ -262,7 +291,7 @@ def train(cfg: dict, log=print) -> str:
                 agg[k] = agg.get(k, 0.0) + float(v.detach())
             if t.get("log_every") and (it + 1) % t["log_every"] == 0:
                 log(f"[train] ep {ep} it {it + 1}/{steps_per_epoch} " +
-                    " ".join(f"{k}={agg[k] / (it + 1):.3f}" for k in ("loss", "cls", "inv", "resp", "sen", "adv", "var", "d_ign", "d_rsp", "acc")
+                    " ".join(f"{k}={agg[k] / (it + 1):.3f}" for k in ("loss", "cls", "inv", "resp", "sen", "adv", "noint", "var", "d_ign", "d_rsp", "acc")
                              if k in agg))
         rec = {"epoch": ep, "lr": sched.get_last_lr()[0], "time": round(time.time() - t0, 1),
                **{k: round(v / steps_per_epoch, 4) for k, v in agg.items()}}

@@ -9,9 +9,11 @@ with d = ||z - z'|| / sg(rms distance between random pairs in the batch):
         + lambda_sen  * c_k * l(g_k(f), theta_k)                 respond: theta decodable
         + lambda_adv  * (1 - c_k) * corr(a_k(f), theta_k)^2      ignore: theta not decodable
         + lambda_var  * L_var
+        + lambda_noint * (d(c) - d(c'))^2                         non-interference
 
 f = [z, z', z - z'] / sg(rms distance), r(theta) in [0, 1] is the distance of theta from the
-identity relative to the range, and m is a margin.
+identity relative to the range, and m is a margin. c' is c with one bit flipped, never the bit
+of the applied transformation k (and never into a held-out setting or against a fixed bit).
 
 Why each term:
 * Distances are divided by the typical distance between unrelated images, the same
@@ -26,6 +28,11 @@ Why each term:
   from ignored pairs; the encoder minimises the squared correlation of its prediction with
   theta (bounded in [0, 1], unlike gradient reversal on a regression loss). This targets
   what S_k measures: under "ignore", theta should not be linearly decodable.
+* The non-interference term is the training counterpart of the M_I check: flipping bit j
+  should not change how far the pair for transformation k != j moves, measured in units of
+  the unrelated-pair distance under each setting. The per-bit terms do not constrain this
+  ratio (the unrelated spread changes with c), and the Designer run showed that raising them
+  makes interference worse.
 * L_var is the VICReg variance hinge, which rules out collapse.
 Every term is averaged over the samples it applies to.
 """
@@ -129,3 +136,17 @@ def steerable_loss(model, z: torch.Tensor, zt: torch.Tensor, logits: torch.Tenso
     return {"loss": loss, "cls": l_cls.detach(), "inv": l_inv.detach(), "resp": l_resp.detach(),
             "sen": l_sen.detach(), "adv": l_adv.detach(), "var": l_var.detach(), "acc": acc,
             "d_ign": _masked_mean(d, ign).detach(), "d_rsp": _masked_mean(d, rsp).detach()}
+
+
+def noninterference_loss(z: torch.Tensor, zt: torch.Tensor, z2: torch.Tensor, zt2: torch.Tensor,
+                         valid: torch.Tensor) -> torch.Tensor:
+    """Squared change of the normalised pair distance between settings c (z, zt; full batch)
+    and c' (z2, zt2; the first n samples, one bit flipped). `valid` (n,) masks samples without
+    an allowed flip."""
+    n = z2.shape[0]
+    z, zt, z2, zt2 = z.float(), zt.float(), z2.float(), zt2.float()
+    rms1 = unrelated_sqdist(z).detach().clamp_min(1e-6).sqrt()
+    rms2 = unrelated_sqdist(z2).detach().clamp_min(1e-6).sqrt()
+    d1 = (z[:n] - zt[:n]).norm(dim=1) / rms1
+    d2 = (z2 - zt2).norm(dim=1) / rms2
+    return _masked_mean((d1 - d2) ** 2, valid.float())
