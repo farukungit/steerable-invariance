@@ -163,6 +163,14 @@ ignore/respond contrast: the mean diagonal falls from −0.22 to −0.17 in I an
 to +0.37 in S, although S still separates clearly (0.45 → 0.86 for translation, 0.42 →
 0.96 for blur). Second, epochs are 1.5× slower (79 s vs 54 s on the RTX 3050).
 
+On the full main configuration (width 64, 60 epochs, seed 0, Colab A100) the term changes
+little, because interference is already low there: max off-diagonal M_I goes from 0.062 to
+0.052 and M_S from 0.039 to 0.068, with mean |off-diagonal| almost unchanged (I 0.029 →
+0.027, S 0.013 → 0.012) and accuracy 0.911 → 0.906 (`results/colab/steerable_s0/` vs
+`results/colab/steerable_noint_s0/`). The term pays off on smaller or shorter runs like the
+designer's; it is off by default and the designer turns it on only when val interference
+misses the target. Only seed 0 was run with the term at full scale.
+
 ## Demo app (`app.py`)
 
 Gradio, runs on CPU (~0.6 s per query). For each transformation: an Ignore/Respond switch

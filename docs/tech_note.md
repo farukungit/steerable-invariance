@@ -136,7 +136,8 @@ interference misses its target, and it keeps the best round instead of the last.
 - Ignore mode leaves residual information about θ; an adversary removes some of it at a cost
   in accuracy and sensitivity.
 - The non-interference term brings interference close to target (M_I 0.072 against 0.05),
-  but it narrows the ignore/respond contrast and costs 1.5× per epoch. Its
-  multi-seed results are pending.
+  but it narrows the ignore/respond contrast and costs 1.5× per epoch. On the full
+  60-epoch model, where interference is already low, it trades a lower M_I (0.062 → 0.052)
+  for a higher M_S (0.039 → 0.068); this was run for one seed only.
 - The 64 settings make exhaustive evaluation cheap at K = 6. The designer switches to an
   additive or hypernetwork encoder for K > 8, but larger K has not been tested.
