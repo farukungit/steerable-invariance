@@ -136,7 +136,7 @@ results are kept and not retrained. It runs:
 4. `results_noint.zip` on Drive.
 
 If the session ends, reconnect and **Run all** again: finished parts are skipped and the
-current run resumes from its last epoch. Approximate time: A100 ~2 h, T4 ~6 h."""),
+current run resumes from its last epoch. Approximate time: A100 ~3 h, T4 ~9 h (the extra term makes each epoch ~3x slower)."""),
         code(f"""DRIVE_DIR = "/content/drive/MyDrive/steerable-invariance"
 LAMBDA_NOINT = {lam:g}
 EPOCHS = None          # None = 60 (config default); e.g. 1 for a quick check
