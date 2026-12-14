@@ -459,6 +459,11 @@ invariance interference stays below 0.04. Hue is excluded from the means (decisi
     Tests: `tests/test_noninterference.py`,
     `tests/test_designer.py::test_best_round_prefers_fewer_failures_then_smaller_miss`.
 
+18. **Demo gallery of 1,000 images instead of 2,000.** The plan asked for a 2,000-image
+neighbour gallery. On CPU, embedding it under a new setting took about 10 s, which makes the
+switches feel broken; 1,000 images halve that and the top-8 neighbours look the same.
+`python app.py --gallery 2000` restores the planned size.
+
 ## Repository layout
 
 ```
