@@ -91,52 +91,34 @@ although the embedding does move with hue when the bit is on (I drops from 0.97 
 The tint hue is uniform on the circle, and a linear read-out cannot represent the
 wrap-around.
 
-*CIFAR-10, first seed (60 epochs).* On the test pairs over all 64 settings, switching a bit to
-Respond lowers I for that factor by 0.27-0.61 and raises S by 0.09-0.62, while accuracy stays
-within 0.914-0.923 in every setting. The eight held-out settings are indistinguishable from
-the 56 seen ones (I ignored 0.869 vs 0.868, S responded 0.863 vs 0.864). Sensitivity
-interference is small (max 0.048), but invariance interference reaches 0.064, above the 0.05
-target. It is systematic: responding to one factor makes the others slightly more invariant,
-since I is relative to the spread of unrelated images. Ignored brightness and scale remain
-linearly decodable (S 0.90, 0.81) although their embeddings barely move. The projection head
-is unconditioned, yet the all-Ignore and all-Respond embeddings of the same images have CKA
-0.29; the steering is therefore done by FiLM inside the backbone, in low-variance directions
-(backbone CKA ≥ 0.98). Three-seed means with 95% CIs and the baseline comparison come from
-`notebooks/colab_train.ipynb` and `sinv.aggregate` (`results/summary/summary.md`).
+*CIFAR-10, three seeds (60 epochs, test pairs, all 64 settings).* One steerable network reaches
+I ignored 0.869 ± 0.003 and S responded 0.859 ± 0.005 (95% CI) at accuracy 0.913. Switching a
+bit to Respond lowers that factor's I by 0.27-0.61 and raises its S by 0.09-0.62, and accuracy
+stays within 0.91-0.92 in every setting. Fixed-setting networks trade invariance against
+sensitivity along their bits (all-ignore: I 0.918 / S 0.245; all-respond: I 0.433 / S 0.864).
+Against a dedicated network per setting, the steerable model is 0.04-0.06 less invariant at
+equal or slightly lower sensitivity. The main difference is residual information: ignored
+factors remain linearly decodable (S ignored 0.47-0.67 against 0.11-0.26 for the
+specialists). Without the respond and sensitivity terms the bits are ignored (S 0.09). A
+LooC-style subspace model, which masks per-factor heads, scores higher on the headline cells
+but its subspaces interfere (max off-diagonal M_S 0.342 against 0.039). The eight held-out
+settings match the seen ones (0.870 / 0.857 vs 0.869 / 0.859). Invariance interference
+(M_I max 0.066 ± 0.010) exceeds the 0.05 target. It is systematic: when one factor responds,
+the others become slightly more invariant, because I is measured relative to the spread of
+unrelated images. The projection head is unconditioned, yet all-Ignore and all-Respond
+embeddings of the same images have CKA 0.29 while backbone CKA stays ≥ 0.98, so FiLM steers
+in low-variance directions inside the backbone.
 
-## Related work
+*Adversary ablation.* A linear adversary on ignored pairs (λ_adv = 1) removes ignored hue
+almost completely (S 0.19 → 0.01). It costs 2.7 points of accuracy and 0.09 of S responded,
+and blur becomes more decodable, so it stays off.
 
-**Amortised invariance learning.** Chavhan et al. (2023, arXiv 2302.12712) is the closest
-work. It pre-trains one feature extractor parameterised by invariance hyperparameters, and
-these are fitted per downstream task together with a linear head. Our controls are set by
-the user rather than fitted. We also test compositional generalisation to unseen settings and
-interference between controls, and require the answered transformation to be decodable, not
-just not suppressed.
-
-**Multiple embedding spaces.** LooC (Xiao et al., 2021, arXiv 2008.05659) learns one
-embedding space per augmentation, each invariant to all others. Our subspace baseline is
-this idea in a supervised setting. It steers by selecting a fixed representation, whereas
-FiLM changes the representation itself, and the CKA analysis measures the difference.
-
-**Augmentation-aware and equivariant SSL.** CASSLE (Przewięźlikowski et al., 2023, arXiv
-2306.06082) conditions the projector on augmentation parameters so that the backbone keeps
-augmentation information. SIE (Garrido et al., 2023, arXiv 2302.10283) splits the
-representation into an invariant and an equivariant part, with a predictor conditioned on
-the transformation. E-SSL (Dangovski et al., 2022, arXiv 2111.00899) adds prediction of the
-transformation as an equivariance objective. Wang et al. (NeurIPS 2024, arXiv 2411.06508)
-analyse why equivariant objectives help and when the transformation should be predictable.
-These works fix, per model, which factors are kept. Here that choice is an input.
-
-**Learned and genuine invariance.** Augerino (Benton et al., 2020, arXiv 2010.11882) learns
-the extent of invariance from data. Moskalev et al. (2023) show that invariance learned from
-augmentation is often not genuine: it holds on average but fails as a property of the
-function. Our verification follows that view and measures invariance and decodability per
-transformation on held-out pairs, not through the training loss.
-
-**Weak supervision with paired data.** Locatello et al. (2020, arXiv 2002.02886) show that
-pairs differing in a few factors make disentanglement identifiable. Our single-transformation
-pairs are such pairs with known factor and parameter. This is why per-factor control can be
-trained and verified without full disentanglement.
+*Designer run.* The request was hue respond, brightness ignore, and three switchable factors.
+The run met the invariance (0.903), sensitivity (0.741) and accuracy (0.888) targets on the
+test split, but not the interference target (M_I 0.239). The violation is concentrated in
+the always-respond hue factor: its relative distance changes with the other bits, while its
+decodability does not. Raising the per-bit loss weights, the loop's fix, made it worse.
+Reducing interference needs a loss term on the cross-setting quantity itself.
 
 ## Limitations
 
@@ -144,6 +126,9 @@ trained and verified without full disentanglement.
   bit and retraining.
 - Sensitivity is defined through a linear read-out, which understates non-linear
   sensitivity, as the hue case shows.
-- Ignore mode leaves residual information about θ.
+- Ignore mode leaves residual information about θ; an adversary removes some of it at a cost
+  in accuracy and sensitivity.
+- Invariance interference is above target; the Designer's fix rules cannot repair it, and
+  its loop keeps the last round rather than the best.
 - The 64 settings make exhaustive evaluation cheap at K = 6. The designer switches to an
   additive or hypernetwork encoder for K > 8, but larger K has not been tested.
