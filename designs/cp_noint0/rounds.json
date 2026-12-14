@@ -1,0 +1,66 @@
+[
+ {
+  "round": 0,
+  "ckpt": "checkpoints\\cp_noint0\\round0\\model.pt",
+  "metrics": {
+   "I_ignored": 0.9113330929955981,
+   "S_responded": 0.728617674815698,
+   "S_ignored": 0.2589190077988006,
+   "I_responded": 0.5602119082068533,
+   "acc": 0.9115353858456616,
+   "M_I": 0.16661714390213853,
+   "M_S": 0.1285547853314738,
+   "seen_I_ign": 0.9113330929955981,
+   "seen_S_rsp": 0.728617674815698
+  },
+  "verdict": {
+   "I_ignore": [
+    0.9113330929955981,
+    0.85,
+    true
+   ],
+   "S_respond": [
+    0.728617674815698,
+    0.5,
+    true
+   ],
+   "max_interference": [
+    0.16661714390213853,
+    0.05,
+    false
+   ],
+   "min_accuracy": [
+    0.9115353858456616,
+    0.8,
+    true
+   ]
+  },
+  "train": {
+   "method": "steerable",
+   "fixed_setting": "000000",
+   "epochs": 38,
+   "batch_size": 256,
+   "lr": 0.001,
+   "weight_decay": 0.0005,
+   "warmup_epochs": 2,
+   "amp": true,
+   "control_sampling": "per_sample",
+   "lambda_cls": 1.0,
+   "lambda_inv": 5.0,
+   "lambda_resp": 5.0,
+   "margin": 0.5,
+   "lambda_adv": 0.0,
+   "lambda_sen": 1.0,
+   "lambda_var": 1.0,
+   "lambda_noint": 0,
+   "noint_frac": 0.5,
+   "sen_loss": "smooth_l1",
+   "grad_clip": 5.0,
+   "val_n": 1000,
+   "hflip": true,
+   "num_workers": 2,
+   "ckpt_dir": "checkpoints\\cp_noint0\\round0",
+   "log_every": 50
+  }
+ }
+]

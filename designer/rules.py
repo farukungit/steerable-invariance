@@ -25,6 +25,7 @@ T4_SEC_PER_EPOCH = {64: 70.0, 32: 25.0}
 EVAL_MIN_T4 = {"loop": 3.0, "final": 12.0}     # minutes: quick val check, full test suite
 MAX_EPOCHS = 60
 FIX_SHARE = 0.25                                # each fix round fine-tunes for 25% of the epochs
+NOINT_COST = 1.5                                # epoch time with the non-interference term on (RTX 3050, width 64)
 
 
 @dataclass
@@ -101,7 +102,8 @@ def epochs_for(width: int, hours: float, speed: float, n_train: int, rounds: int
     sec = T4_SEC_PER_EPOCH[width] * n_train / 45000 / speed
     eval_sec = (EVAL_MIN_T4["final"] + EVAL_MIN_T4["loop"] * (rounds + 1)) * 60 / speed
     avail = hours * 3600 - eval_sec
-    return max(0, int(avail / (sec * (1 + FIX_SHARE * rounds))))
+    # fix rounds are budgeted at the cost with the non-interference term, which they may turn on
+    return max(0, int(avail / (sec * (1 + FIX_SHARE * rounds * NOINT_COST))))
 
 
 def ood_intervals(name: str, lo: List[float], hi: List[float]) -> List[List[float]]:
@@ -247,7 +249,7 @@ def design(req: Requirements, base_cfg: dict, max_fix_rounds: int = 2, name: str
     cfg["train"]["ckpt_dir"] = f"checkpoints/{name}/round0"
     cfg["eval"]["out_dir"] = f"results/{name}"
 
-    rounds_time = epochs * (1 + FIX_SHARE * max_fix_rounds) * T4_SEC_PER_EPOCH[width] * n_train / 45000 / speed
+    rounds_time = epochs * (1 + FIX_SHARE * max_fix_rounds * NOINT_COST) * T4_SEC_PER_EPOCH[width] * n_train / 45000 / speed
     plan = {"gpu": gpu, "hours": hours, "est_train_hours": round(rounds_time / 3600, 2),
             "max_fix_rounds": max_fix_rounds, "fix_epochs": max(2, round(FIX_SHARE * epochs)),
             "targets": dict(t)}

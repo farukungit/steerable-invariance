@@ -18,7 +18,7 @@ training strategy, trains, verifies against acceptance thresholds and adjusts.
 python -m venv .venv
 .venv/Scripts/activate            # Windows; `source .venv/bin/activate` elsewhere
 pip install -r requirements.txt
-pytest                            # 68 tests, a few minutes on CPU
+pytest                            # 74 tests, a few minutes on CPU
 python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
 python app.py --ckpt checkpoints/<run>/model.pt --results results/<run>      # demo, CPU is fine
 ```
@@ -144,20 +144,24 @@ constrain that ratio, so raising them (the old fix rule) made it worse, and the 
 kept the last, worst round. Both are fixed: the fix for interference is now a term on the
 cross-setting quantity itself, and the loop keeps the best round (decision 17).
 
-**Same request with the non-interference term** (`designs/cp_noint10/`,
-`results/cp_noint10/`; λ_noint = 10 from the start, no fix rounds, 38 epochs chosen by the
-Designer for the time budget since each epoch costs ~3.3× more):
+**Same request with the non-interference term.** To isolate the term, the request was run
+twice with one fixed design: no fix rounds, which leaves room for width 64 and 38 epochs
+in the 1 h budget. The only difference between the two runs is λ_noint
+(`designs/cp_noint0/`, `designs/cp_noint10/`, test verification in `results/cp_noint*/`):
 
-| run | I_ignore | S_respond | max interference (val) | test M_I / M_S | acc (test) |
-|---|---|---|---|---|---|
-| round 0 above (60 ep, λ_noint 0) | 0.896 | 0.700 | 0.186 | 0.239 / 0.121 | 0.888 |
-| λ_noint = 10 (38 ep) | 0.924 | 0.735 | 0.107 | 0.072 / 0.049 | 0.908 |
+| run | I_ignore | S_respond | max interference (val) | test M_I / M_S | mean diagonal I / S | acc (test) |
+|---|---|---|---|---|---|---|
+| round 0 above (width 32, 60 ep) | 0.896 | 0.700 | 0.186 | 0.239 / 0.121 | −0.307 / +0.456 | 0.888 |
+| width 64, 38 ep, λ_noint = 0 | 0.911 | 0.729 | 0.167 | 0.153 / 0.059 | −0.219 / +0.474 | 0.906 |
+| width 64, 38 ep, λ_noint = 10 | 0.924 | 0.735 | 0.107 | 0.072 / 0.049 | −0.165 / +0.367 | 0.908 |
 
-Interference drops by a factor of three on test and the other three targets improve. The
-remaining miss against the 0.05 target is still I_hue (0.56 → 0.70 across settings). The
-cost is a smaller respond contrast: the mean I drop when a bit is switched to respond is
-0.17 instead of 0.31 (S still separates: 0.45 → 0.86 for translation, 0.42 → 0.96 for
-blur).
+With the design held fixed, the term halves invariance interference on test (0.153 →
+0.072) and leaves accuracy unchanged. The gain in accuracy over the first run comes from
+the larger width, not from the term. The remaining miss against the 0.05 target is still
+I_hue (0.56 → 0.70 across settings). The term has two costs. First, a smaller
+ignore/respond contrast: the mean diagonal falls from −0.22 to −0.17 in I and from +0.47
+to +0.37 in S, although S still separates clearly (0.45 → 0.86 for translation, 0.42 →
+0.96 for blur). Second, epochs are 1.5× slower (79 s vs 54 s on the RTX 3050).
 
 ## Demo app (`app.py`)
 
@@ -414,8 +418,8 @@ invariance interference stays below 0.04. Hue is excluded from the means (decisi
     transformed in factor k under control c, draw c′ = c with one other allowed bit j ≠ k
     flipped (never a held-out setting, fixed bits respected; `ControlSampler.flip_partner`)
     and penalise (d_k(c) − d_k(c′))², d normalised by each setting's unrelated-pair rms.
-    It needs a second forward pass on half the batch (`noint_frac`), ~3.3× epoch time on the
-    RTX 3050. Off by default (`lambda_noint: 0`); the Designer turns it on at 10 when
+    It needs a second forward pass on half the batch (`noint_frac`), 1.5× epoch time at
+    width 64 on the RTX 3050 (fix rounds are budgeted at that cost). Off by default (`lambda_noint: 0`); the Designer turns it on at 10 when
     validation interference misses (10 is the value tested above). The loop now keeps the
     round with the fewest failed validation targets, then the smallest summed relative miss
     (`rules.best_round`), so a fix round that hurts can no longer become the final model.

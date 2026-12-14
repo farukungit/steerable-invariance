@@ -120,10 +120,11 @@ the always-respond hue factor: its relative distance changes with the other bits
 decodability does not. Raising the per-bit loss weights, the loop's original fix, made it worse.
 We therefore added a non-interference term. For a pair transformed in factor k, it
 penalises the change of the normalised distance d_k when one other control bit is flipped.
-With λ_noint = 10 the same request reached M_I 0.072 and M_S 0.049 on test, with I_ignore
-0.924, S_respond 0.735 and accuracy 0.908. The cost is a smaller respond contrast: the mean
-drop in I when a bit switches to respond fell from 0.31 to 0.17. Epochs are about 3.3× slower,
-because the term needs a second forward pass. The Designer now applies this term when
+In a matched comparison (width 64, 38 epochs, same design), λ_noint = 10 cut test M_I
+from 0.153 to 0.072 and M_S from 0.059 to 0.049, with unchanged accuracy (0.908 vs 0.906).
+The cost is a smaller ignore/respond contrast: the mean diagonal fell from −0.22 to −0.17 in
+I and from +0.47 to +0.37 in S. Epochs are also 1.5× slower, because the term needs a second
+forward pass. The Designer now applies this term when
 interference misses its target, and it keeps the best round instead of the last.
 
 ## Limitations
@@ -135,7 +136,7 @@ interference misses its target, and it keeps the best round instead of the last.
 - Ignore mode leaves residual information about θ; an adversary removes some of it at a cost
   in accuracy and sensitivity.
 - The non-interference term brings interference close to target (M_I 0.072 against 0.05),
-  but it narrows the ignore/respond contrast and triples the cost of an epoch. Its
+  but it narrows the ignore/respond contrast and costs 1.5× per epoch. Its
   multi-seed results are pending.
 - The 64 settings make exhaustive evaluation cheap at K = 6. The designer switches to an
   additive or hypernetwork encoder for K > 8, but larger K has not been tested.
