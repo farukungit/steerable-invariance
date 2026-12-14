@@ -115,9 +115,12 @@ for an invariance target ≥ 0.95.
 Loop: train → evaluate on **validation** pairs (from the training split) → compare with the
 targets → fix and continue from the last checkpoint for 25% of the main epochs at 0.3× the
 learning rate, at most two extra rounds. Fixes: invariance short → λ_inv × 2; sensitivity
-short → λ_sen, λ_resp × 2; interference too high → λ_inv, λ_resp × 1.5; accuracy short →
-all pair weights × 0.7. The test pairs are used once, for the final report. Targets that are
-still missed are listed as not met.
+short → λ_sen, λ_resp × 2; interference too high → turn on the non-interference term
+(λ_noint = 10, then × 2; decision 17); accuracy short → all pair weights × 0.7. After the
+last round the loop keeps the **best** round, not the last: fewest failed validation
+targets, then the smallest summed relative miss (`rules.best_round`). The test pairs are
+used once, for the final report, on the kept round. Targets that are still missed are
+listed as not met.
 
 **Example run: `colour_photometric`** (local RTX 3050, ~1 h 15 min; report in
 `designs/colour_photometric/design_report.md`, test-split verification in
@@ -137,11 +140,24 @@ almost entirely one entry: I of the always-respond hue factor rises from 0.21 to
 when translation or rotation is switched to respond, while S_hue stays at 0.62-0.64. Hue
 information is unchanged; what changes is hue's distance relative to the unrelated-pair
 distance, which grows when more factors spread the embedding. The per-bit loss terms do not
-constrain that ratio, so raising them (the fix rule) made it worse. A fix needs a term on
-the cross-setting quantity itself (penalise the change of each factor's normalised pair
-distance under a one-bit flip) or a metric normalised per factor; neither is implemented.
-The loop also keeps the last round rather than the best one; with a non-monotone target the
-best-round choice (here round 0) would be the better default.
+constrain that ratio, so raising them (the old fix rule) made it worse, and the loop then
+kept the last, worst round. Both are fixed: the fix for interference is now a term on the
+cross-setting quantity itself, and the loop keeps the best round (decision 17).
+
+**Same request with the non-interference term** (`designs/cp_noint10/`,
+`results/cp_noint10/`; λ_noint = 10 from the start, no fix rounds, 38 epochs chosen by the
+Designer for the time budget since each epoch costs ~3.3× more):
+
+| run | I_ignore | S_respond | max interference (val) | test M_I / M_S | acc (test) |
+|---|---|---|---|---|---|
+| round 0 above (60 ep, λ_noint 0) | 0.896 | 0.700 | 0.186 | 0.239 / 0.121 | 0.888 |
+| λ_noint = 10 (38 ep) | 0.924 | 0.735 | 0.107 | 0.072 / 0.049 | 0.908 |
+
+Interference drops by a factor of three on test and the other three targets improve. The
+remaining miss against the 0.05 target is still I_hue (0.56 → 0.70 across settings). The
+cost is a smaller respond contrast: the mean I drop when a bit is switched to respond is
+0.17 instead of 0.31 (S still separates: 0.45 → 0.86 for translation, 0.42 → 0.96 for
+blur).
 
 ## Demo app (`app.py`)
 
@@ -390,6 +406,21 @@ invariance interference stays below 0.04. Hue is excluded from the means (decisi
     (`tests/test_designer.py::test_check_unmeasured_interference_is_not_a_failure`). The
     rerun above is with the fix; the Colab output is kept in
     `results/colab/designer_colour_photometric/` for reference.
+
+17. **Non-interference term and best-round selection.** The ×1.5 rule on λ_inv/λ_resp
+    could not reduce interference (it rose 0.186 → 0.266 over two fix rounds), because the
+    excess was a change of one factor's *normalised* distance when another bit flips, which
+    no per-bit term sees. New term (`sinv/losses.py::noninterference_loss`): for a pair
+    transformed in factor k under control c, draw c′ = c with one other allowed bit j ≠ k
+    flipped (never a held-out setting, fixed bits respected; `ControlSampler.flip_partner`)
+    and penalise (d_k(c) − d_k(c′))², d normalised by each setting's unrelated-pair rms.
+    It needs a second forward pass on half the batch (`noint_frac`), ~3.3× epoch time on the
+    RTX 3050. Off by default (`lambda_noint: 0`); the Designer turns it on at 10 when
+    validation interference misses (10 is the value tested above). The loop now keeps the
+    round with the fewest failed validation targets, then the smallest summed relative miss
+    (`rules.best_round`), so a fix round that hurts can no longer become the final model.
+    Tests: `tests/test_noninterference.py`,
+    `tests/test_designer.py::test_best_round_prefers_fewer_failures_then_smaller_miss`.
 
 ## Repository layout
 

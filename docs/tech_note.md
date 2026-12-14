@@ -117,8 +117,14 @@ and blur becomes more decodable, so it stays off.
 The run met the invariance (0.903), sensitivity (0.741) and accuracy (0.888) targets on the
 test split, but not the interference target (M_I 0.239). The violation is concentrated in
 the always-respond hue factor: its relative distance changes with the other bits, while its
-decodability does not. Raising the per-bit loss weights, the loop's fix, made it worse.
-Reducing interference needs a loss term on the cross-setting quantity itself.
+decodability does not. Raising the per-bit loss weights, the loop's original fix, made it worse.
+We therefore added a non-interference term. For a pair transformed in factor k, it
+penalises the change of the normalised distance d_k when one other control bit is flipped.
+With λ_noint = 10 the same request reached M_I 0.072 and M_S 0.049 on test, with I_ignore
+0.924, S_respond 0.735 and accuracy 0.908. The cost is a smaller respond contrast: the mean
+drop in I when a bit switches to respond fell from 0.31 to 0.17. Epochs are about 3.3× slower,
+because the term needs a second forward pass. The Designer now applies this term when
+interference misses its target, and it keeps the best round instead of the last.
 
 ## Limitations
 
@@ -128,7 +134,8 @@ Reducing interference needs a loss term on the cross-setting quantity itself.
   sensitivity, as the hue case shows.
 - Ignore mode leaves residual information about θ; an adversary removes some of it at a cost
   in accuracy and sensitivity.
-- Invariance interference is above target; the Designer's fix rules cannot repair it, and
-  its loop keeps the last round rather than the best.
+- The non-interference term brings interference close to target (M_I 0.072 against 0.05),
+  but it narrows the ignore/respond contrast and triples the cost of an epoch. Its
+  multi-seed results are pending.
 - The 64 settings make exhaustive evaluation cheap at K = 6. The designer switches to an
   additive or hypernetwork encoder for K > 8, but larger K has not been tested.

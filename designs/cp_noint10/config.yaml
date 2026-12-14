@@ -1,0 +1,114 @@
+seed: 0
+data:
+  dataset: cifar10
+  root: data
+  heldout_path: designs/cp_noint10/heldout_test.pt
+  n_base: 5000
+  n_pairs: 2000
+  n_unrelated: 2000
+  n_ood: 1000
+  heldout_seed: 1234
+  val_size: 5000
+  split_seed: 0
+transforms:
+  names:
+  - hue
+  - brightness
+  - rotation
+  - translation
+  - blur
+  ranges:
+    hue:
+    - - -0.3
+    - - 0.3
+    brightness:
+    - - 0.5
+    - - 1.5
+    rotation:
+    - - -30.0
+    - - 30.0
+    translation:
+    - - -4.0
+      - -4.0
+    - - 4.0
+      - 4.0
+    blur:
+    - - 0.0
+    - - 1.5
+  ood:
+    hue:
+    - - 0.3
+      - 0.39999999999999997
+    - - -0.39999999999999997
+      - -0.3
+    brightness:
+    - - 1.5
+      - 1.6666666666666667
+    - - 0.33333333333333337
+      - 0.5
+    rotation:
+    - - 30.0
+      - 40.0
+    - - -40.0
+      - -30.0
+    translation:
+    - - 4.0
+      - 6.0
+    - - -6.0
+      - -4.0
+    blur:
+    - - 1.5
+      - 2.0
+  mask_radius: 16.0
+  blur_kernel: 9
+controls:
+  heldout: []
+  fixed_bits:
+    hue: 1
+    brightness: 0
+model:
+  arch: film_resnet18
+  width: 64
+  embed_dim: 128
+  control_hidden: 64
+  control_type: mlp
+  film_from_block: 0
+  probe_hidden: 0
+train:
+  method: steerable
+  fixed_setting: '000000'
+  epochs: 38
+  batch_size: 256
+  lr: 0.001
+  weight_decay: 0.0005
+  warmup_epochs: 2
+  amp: true
+  control_sampling: per_sample
+  lambda_cls: 1.0
+  lambda_inv: 5.0
+  lambda_resp: 5.0
+  margin: 0.5
+  lambda_adv: 0.0
+  lambda_sen: 1.0
+  lambda_var: 1.0
+  sen_loss: smooth_l1
+  grad_clip: 5.0
+  val_n: 1000
+  hflip: true
+  num_workers: 2
+  ckpt_dir: checkpoints\cp_noint10\round0
+  log_every: 50
+  lambda_noint: 10
+eval:
+  batch_size: 500
+  cka_n: 500
+  ridge_alphas:
+  - 0.001
+  - 0.01
+  - 0.1
+  - 1.0
+  - 10.0
+  - 100.0
+  - 1000.0
+  bootstrap: 200
+  out_dir: results/cp_noint10

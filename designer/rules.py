@@ -255,7 +255,7 @@ def design(req: Requirements, base_cfg: dict, max_fix_rounds: int = 2, name: str
 
 
 # --------------------------------------------------------------------------- verify -> fix
-NOINT_START = 2.0
+NOINT_START = 10.0
 
 
 def shortfall(verdict: Dict[str, Tuple[float, float, bool]]) -> Tuple[int, float]:
