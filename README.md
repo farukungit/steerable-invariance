@@ -176,10 +176,20 @@ misses the target. Only seed 0 was run with the term at full scale.
 Gradio, runs on CPU (~0.6 s per query). For each transformation: an Ignore/Respond switch
 and a slider for its parameter. The app shows the query image and its transformed version,
 the embedding distance per transformation (bars), the parameter decoded by the sensitivity
-head, the top-8 neighbours of the transformed query in a 2,000-image gallery embedded under
-the current setting, the measured I/S row for that setting from `results.json`, the
+head, the top-8 neighbours of the transformed query in a gallery of test images (`--gallery`,
+1,000 by default) embedded under the current setting, the measured I/S row for that setting from `results.json`, the
 non-interference heatmap, and a marker when the setting is one of the 8 held out from
 training. Switching a control re-embeds with the same weights; nothing is retrained.
+
+The decoded parameter uses the same pair features as training, `[z, z', z - z']` divided by the
+unrelated-pair distance of a batch with mixed settings; a single setting's distance is about
+2.6x smaller and would inflate the readout. Decoded values have the right sign and order of
+magnitude but tend to be shrunk toward zero: over ten query images, 30 deg of rotation read
+back as 16-35 deg for eight of them and 3-9 deg for two. The first query under a new setting
+embeds the gallery (a few seconds on CPU); later queries under that setting are cached.
+
+**Video:** [`docs/demo.mp4`](docs/demo.mp4) (1:53, 1080p): the app in use, the designer dry run,
+and the main results.
 
 ![demo](docs/demo.gif)
 
@@ -447,7 +457,7 @@ results/       local runs (pilot, seed 0, adversary ablation, designer); colab/ 
                outputs (3 seeds, baselines, summary tables)
 notebooks/     colab_train.ipynb
 app.py         Gradio demo
-docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif
+docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif, demo.mp4
 tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py
 tests/         pytest suite
 ```

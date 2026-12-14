@@ -28,7 +28,7 @@ def _short(names: Sequence[str]) -> List[str]:
     return [abbrev.get(n, n[:6]) for n in names]
 
 
-def heatmap_panel(ax, M: np.ndarray, names: Sequence[str], title: str, vmax: float):
+def heatmap_panel(ax, M: np.ndarray, names: Sequence[str], title: str, vmax: float, ylabel: bool = True):
     K = M.shape[0]
     off = M.copy()
     np.fill_diagonal(off, np.nan)
@@ -46,7 +46,8 @@ def heatmap_panel(ax, M: np.ndarray, names: Sequence[str], title: str, vmax: flo
     ax.set_xticks(range(K), _short(names))
     ax.set_yticks(range(K), _short(names))
     ax.set_xlabel("measured factor k")
-    ax.set_ylabel("flipped control j (Ignore -> Respond)")
+    if ylabel:
+        ax.set_ylabel("flipped control j (Ignore -> Respond)")
     ax.set_title(title, loc="left")
     for s in ax.spines.values():
         s.set_visible(False)
@@ -59,7 +60,7 @@ def plot_noninterference(ni: Dict, names: Sequence[str], path: str, caption: str
     vmax = max(0.05, float(np.nanmax(od)) if od.size else 0.05)
     fig, axes = plt.subplots(1, 2, figsize=(9.2, 4.2))
     heatmap_panel(axes[0], MI, names, "Change in invariance I_k", vmax)
-    heatmap_panel(axes[1], MS, names, "Change in sensitivity S_k", vmax)
+    heatmap_panel(axes[1], MS, names, "Change in sensitivity S_k", vmax, ylabel=False)
     sm = plt.cm.ScalarMappable(cmap=DIVERGING, norm=plt.Normalize(-vmax, vmax))
     cb = fig.colorbar(sm, ax=axes, shrink=0.75, pad=0.02)
     cb.outline.set_visible(False)
