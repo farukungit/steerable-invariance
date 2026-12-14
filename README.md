@@ -20,8 +20,23 @@ python -m venv .venv
 pip install -r requirements.txt
 pytest                            # 74 tests, a few minutes on CPU
 python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
-python app.py --ckpt checkpoints/<run>/model.pt --results results/<run>      # demo, CPU is fine
+
+# demo with the trained seed-0 model (24 MB, from the v1.0 release; no training needed)
+mkdir -p checkpoints/steerable_s0
+curl -L -o checkpoints/steerable_s0/model.pt \
+  https://github.com/farukungit/steerable-invariance/releases/download/v1.0/steerable_s0.pt
+python app.py --ckpt checkpoints/steerable_s0/model.pt --results results/steerable_s0
 ```
+
+If the repository is not public, `curl` cannot fetch the file; use the GitHub CLI instead:
+`gh release download v1.0 -p steerable_s0.pt -O checkpoints/steerable_s0/model.pt`.
+The first launch downloads CIFAR-10 (~170 MB) into `data/` and builds the fixed held-out pair
+set once (`data/heldout_cifar10.pt`); later launches reuse both. The app runs on CPU and opens at
+http://127.0.0.1:7860. A recording of it is in [`docs/demo.mp4`](docs/demo.mp4).
+
+Everything else can be inspected without running anything: per-run numbers and plots are in
+`results/` (Colab runs in `results/colab/`, cross-seed table in `results/colab/summary/`), the
+method and results in `docs/tech_note.md`, and the Designer's outputs in `designs/`.
 
 ## Running it
 
