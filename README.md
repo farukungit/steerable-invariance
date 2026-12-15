@@ -8,6 +8,11 @@ pair). The control enters every residual block through FiLM, so it changes the a
 representation, not a read-out. A requirements-driven Designer proposes the architecture and
 training strategy, trains, verifies against acceptance thresholds and adjusts.
 
+[![Demo: click for the full video](docs/demo.gif)](docs/demo.mp4)
+
+**Demo video (1:53):** [`docs/demo.mp4`](docs/demo.mp4). The app in use, the Designer dry run
+and the results.
+
 > Status: complete. CIFAR-10 main model over 3 seeds, 11 baselines and one Designer run
 > (Colab A100, `notebooks/colab_train.ipynb`), plus a local seed and an adversary ablation
 > (RTX 3050). Tables below; raw outputs in `results/colab/` and `results/`.
