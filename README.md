@@ -19,6 +19,15 @@ and the results.
 > (Colab A100, `notebooks/colab_train.ipynb`), plus a local seed and an adversary ablation
 > (RTX 3050). Tables below; raw outputs in `results/colab/` and `results/`.
 
+**Added after submission** ([Further analysis](#further-analysis-mixed-transformations-response-curves-retrieval)):
+- Two transformations at once. An ignored nuisance costs the responded factor little (probe R²
+  0.84 → 0.82), and what is left of the ignored factor halves once a responded one changes too
+  (0.50 → 0.25).
+- Response curves over each parameter, inside and beyond the training range.
+- Steerable retrieval. One index, one control vector per query: with a factor's bit set, the
+  top-10 neighbours' parameter mismatch drops from chance (≈0.30) to 0.09-0.21, and class
+  precision holds at 0.80-0.87.
+
 ## Quick start (local, CPU or small GPU)
 
 ```bash
