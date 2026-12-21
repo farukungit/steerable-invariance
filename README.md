@@ -25,7 +25,7 @@ and the results.
 python -m venv .venv
 .venv/Scripts/activate            # Windows; `source .venv/bin/activate` elsewhere
 pip install -r requirements.txt
-pytest                            # 76 tests, a few minutes on CPU
+pytest                            # 77 tests, a few minutes on CPU
 python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
 
 # demo with the trained seed-0 model (24 MB, from the v1.0 release; no training needed)
@@ -314,7 +314,7 @@ rotation and translation (0.52 → 0.37, 0.55 → 0.38), but it raises blur (0.3
 2.7 points of accuracy and lowers sensitivity where it is wanted (rotation S_rsp 0.77 → 0.63,
 translation 0.90 → 0.65). It stays off by default.
 
-## Further analysis: mixed transformations and response curves
+## Further analysis: mixed transformations, response curves, retrieval
 
 The verification protocol changes one factor per pair. Real nuisances come mixed, so
 `tools/analysis.py` asks two further questions of the seed-0 model (inference only, about
@@ -363,6 +363,35 @@ embedding, in units of the distance between two unrelated images.
   error in the next section.
 - Blur below σ ≈ 0.35 px does not change the image (the 9-tap kernel is then a delta), which
   is why that curve starts flat.
+
+**Steerable retrieval** (`tools/retrieval.py`). The same embedding is used as a search
+index. A gallery of 3000 held-out test images and 500 queries each get a random in-range
+value of one factor. For each query we take the 10 nearest gallery images under Ignore
+(all bits 0) and under Respond (only that factor's bit set). Mismatch is the mean |Δθ|
+between query and neighbours, divided by the range width (random neighbours give 1/3).
+
+| factor | mismatch, Ignore | mismatch, Respond | class precision@10, Ignore / Respond |
+|---|---|---|---|
+| rotation | 0.292 | 0.162 | 0.81 / 0.81 |
+| scale | 0.290 | 0.163 | 0.86 / 0.87 |
+| translation | 0.311 | 0.208 | 0.85 / 0.83 |
+| hue | 0.321 | 0.182 | 0.85 / 0.80 |
+| brightness | 0.306 | 0.185 | 0.87 / 0.86 |
+| blur | 0.315 | 0.086 | 0.84 / 0.84 |
+
+![retrieval](results/analysis/retrieval.png)
+
+- Under Ignore the neighbours' parameter is close to random (0.29-0.32 against 0.33): the
+  search finds the same class and does not care how the image was transformed.
+- Setting one bit roughly halves the mismatch (blur: by almost 4x), and the class precision
+  stays within 0.05 of the Ignore value. The same index serves both queries; only the
+  control vector changes.
+
+![retrieval examples](results/analysis/retrieval_examples.png)
+
+Each pair of rows shows one query and its top 6 neighbours, labelled with their parameter
+and class. Under Ignore the neighbours are the same class at any angle, scale or blur; under
+Respond they are also matched on that parameter.
 
 ## Single local seed (seed 0, RTX 3050, 60 epochs)
 
@@ -536,6 +565,6 @@ notebooks/     colab_train.ipynb
 app.py         Gradio demo
 docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif, demo.mp4
 tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py,
-               analysis.py (two-factor pairs, response curves)
+               analysis.py (two-factor pairs, response curves), retrieval.py (steerable search)
 tests/         pytest suite
 ```

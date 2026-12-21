@@ -40,3 +40,16 @@ def test_response_curve_is_zero_at_identity():
         assert min(res[name]["ignore"]["mean"]) >= 0
     # rotation swept over [-45, 45] in 5 steps hits 0 degrees: no movement there
     assert abs(res["rotation"]["respond"]["mean"][2]) < 1e-4
+
+
+def test_retrieval_runs_and_bounds_metrics():
+    import retrieval as R
+    emb, tset, raw = _setup(20)
+    y = torch.arange(20) % 3
+    res, ex = R.run(emb, tset, raw[:14], y[:14], raw[14:], y[14:], k_top=3)
+    assert set(res) == set(tset.names)
+    for name in tset.names:
+        for tag in ("ignore", "respond"):
+            assert 0.0 <= res[name][tag]["mismatch"] <= 1.0
+            assert 0.0 <= res[name][tag]["precision"] <= 1.0
+        assert ex[name]["respond"].shape == (6, 3)

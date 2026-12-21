@@ -1,0 +1,73 @@
+{
+ "gallery": 3000,
+ "queries": 500,
+ "top_k": 10,
+ "factors": {
+  "rotation": {
+   "ignore": {
+    "mismatch": 0.291972279548645,
+    "precision": 0.8114
+   },
+   "respond": {
+    "mismatch": 0.16180609166622162,
+    "precision": 0.8064
+   },
+   "chance_mismatch": 0.3333333333333333
+  },
+  "scale": {
+   "ignore": {
+    "mismatch": 0.29006269574165344,
+    "precision": 0.8634
+   },
+   "respond": {
+    "mismatch": 0.1629553884267807,
+    "precision": 0.8662
+   },
+   "chance_mismatch": 0.3333333333333333
+  },
+  "translation": {
+   "ignore": {
+    "mismatch": 0.31058594584465027,
+    "precision": 0.8528
+   },
+   "respond": {
+    "mismatch": 0.20803256332874298,
+    "precision": 0.826
+   },
+   "chance_mismatch": 0.3333333333333333
+  },
+  "hue": {
+   "ignore": {
+    "mismatch": 0.32137617468833923,
+    "precision": 0.8474
+   },
+   "respond": {
+    "mismatch": 0.18193577229976654,
+    "precision": 0.8012
+   },
+   "chance_mismatch": 0.3333333333333333
+  },
+  "brightness": {
+   "ignore": {
+    "mismatch": 0.30583617091178894,
+    "precision": 0.8726
+   },
+   "respond": {
+    "mismatch": 0.1854032278060913,
+    "precision": 0.8586
+   },
+   "chance_mismatch": 0.3333333333333333
+  },
+  "blur": {
+   "ignore": {
+    "mismatch": 0.3145693242549896,
+    "precision": 0.8442
+   },
+   "respond": {
+    "mismatch": 0.08636712282896042,
+    "precision": 0.8396
+   },
+   "chance_mismatch": 0.3333333333333333
+  }
+ }
+}
