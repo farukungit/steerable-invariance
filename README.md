@@ -25,7 +25,7 @@ and the results.
 python -m venv .venv
 .venv/Scripts/activate            # Windows; `source .venv/bin/activate` elsewhere
 pip install -r requirements.txt
-pytest                            # 74 tests, a few minutes on CPU
+pytest                            # 76 tests, a few minutes on CPU
 python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
 
 # demo with the trained seed-0 model (24 MB, from the v1.0 release; no training needed)
@@ -314,6 +314,56 @@ rotation and translation (0.52 → 0.37, 0.55 → 0.38), but it raises blur (0.3
 2.7 points of accuracy and lowers sensitivity where it is wanted (rotation S_rsp 0.77 → 0.63,
 translation 0.90 → 0.65). It stays off by default.
 
+## Further analysis: mixed transformations and response curves
+
+The verification protocol changes one factor per pair. Real nuisances come mixed, so
+`tools/analysis.py` asks two further questions of the seed-0 model (inference only, about
+80 s on a laptop GPU; output in `results/analysis/`).
+
+**Two transformations at once.** Each test pair now differs in factor *a* and factor *b*,
+both drawn from their training ranges (1,000 CIFAR-10 test images per cell, linear probe
+R² on held-out halves, as for S_k).
+
+![two-factor pairs](results/analysis/two_factor.png)
+
+| question (mean over the 30 ordered factor pairs) | probe R² |
+|---|---|
+| target *b* decodable, only *b* changes (b = Respond) | 0.843 |
+| target *b* decodable while an ignored *a* also changes | 0.816 |
+| ignored *a* decodable, only *a* changes | 0.498 |
+| ignored *a* decodable while a responded *b* also changes | 0.247 |
+| both decodable, both set to Respond | 0.782 |
+
+- An ignored nuisance costs the target almost nothing (0.843 → 0.816). Hue is the hardest
+  target (0.54-0.58), as it is alone.
+- What is left of an ignored factor is weaker than the one-factor protocol suggests: once a
+  responded factor changes too, it halves (0.50 → 0.25). Hue and blur are then essentially
+  gone (R² ≤ 0.10). The exception is brightness (0.32-0.57), which also has the highest
+  S_ignored in the one-factor tables (0.84).
+- With both bits on, both parameters can be read (0.78). Brightness and blur stay high
+  (0.80-0.97) and hue stays where it is alone (0.53-0.58). Rotation, scale and translation
+  read up to 0.38 lower than alone (0.70 / 0.94 / 0.88): two responded changes
+  partly compete.
+- Two of these settings, `001100` and `000011`, were never seen in training; their cells
+  look like the rest.
+
+**Response curves.** One factor is swept across its training range and a quarter of the
+range beyond, on 256 test images. The plot shows the distance from the untransformed
+embedding, in units of the distance between two unrelated images.
+
+![response curves](results/analysis/response_curves.png)
+
+- Under Ignore the embedding moves at most 0.3 of an unrelated-pair distance inside the
+  training range. Outside it, the movement grows slowly, up to 0.5 at 65° of rotation.
+- Under Respond the distance grows with the parameter across the training range for all
+  six factors (hue levels off near its ends).
+- Beyond the range, the photometric factors keep growing. The geometric factors and hue
+  peak near the range edge and then fall back: the response was learned for the training
+  range and does not extrapolate. This is the same picture as S_ood and the extrapolation
+  error in the next section.
+- Blur below σ ≈ 0.35 px does not change the image (the 9-tap kernel is then a delta), which
+  is why that curve starts flat.
+
 ## Single local seed (seed 0, RTX 3050, 60 epochs)
 
 Trained locally before the Colab runs; this is the model the demo app and `docs/demo.gif`
@@ -485,6 +535,7 @@ results/       local runs (pilot, seed 0, adversary ablation, designer); colab/ 
 notebooks/     colab_train.ipynb
 app.py         Gradio demo
 docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif, demo.mp4
-tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py
+tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py,
+               analysis.py (two-factor pairs, response curves)
 tests/         pytest suite
 ```
