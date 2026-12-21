@@ -1,5 +1,7 @@
 # Steerable Invariance Designer
 
+[![tests](https://github.com/farukungit/steerable-invariance/actions/workflows/tests.yml/badge.svg)](https://github.com/farukungit/steerable-invariance/actions/workflows/tests.yml)
+
 One encoder `f(x; c)` whose invariances are switched at test time. Each of K = 6 image
 transformations (rotation, scale, translation, hue, brightness, blur) has one control bit:
 `c_k = 0` means *Ignore this change* (the embedding must not move), `c_k = 1` means
