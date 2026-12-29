@@ -53,3 +53,32 @@ def test_retrieval_runs_and_bounds_metrics():
             assert 0.0 <= res[name][tag]["mismatch"] <= 1.0
             assert 0.0 <= res[name][tag]["precision"] <= 1.0
         assert ex[name]["respond"].shape == (6, 3)
+
+
+def test_graded_control_agrees_with_the_cross_factor_view():
+    import graded_control as G
+    emb, tset, raw = _setup(20)
+    g = torch.Generator().manual_seed(0)
+    th = {k: tset.sample(k, len(raw), g) for k in range(6)}
+    y = np.arange(20) % 2
+    r = G.sweep(emb, tset, raw, y, 2, (0.0, 0.5, 1.0), 0, th)
+    assert len(r["I"]) == len(r["S"]) == len(r["acc"]) == 3
+    assert 0.0 <= r["pairs_between"] <= 1.0
+    for i, v in enumerate((0.0, 0.5, 1.0)):
+        assert np.isclose(r["I"][i], G.all_invariances(emb, tset, raw, G.control(6, 2, v, 0), th)[2])
+
+
+def test_cross_summary_ignores_the_turned_factor():
+    import graded_control as G
+    half, full = np.full((2, 2), 0.8), np.full((2, 2), 0.9)
+    np.fill_diagonal(half, 0.1)                      # the turned factor itself moves a lot
+    out = G.cross_summary([0.85, 0.85], half, full)
+    assert np.isclose(out["max_change_half"], 0.05) and np.isclose(out["max_change_full"], 0.05)
+    assert np.isclose(out["max_outside_ends"], 0.05)  # 0.80 lies below both ends
+
+
+def test_halfway_point():
+    import graded_control as G
+    assert np.isclose(G.halfway([0, 0.5, 1], [1.0, 0.5, 0.0]), 0.5)
+    assert np.isclose(G.halfway([-0.5, 0, 0.5, 1, 1.5], [9, 0.0, 0.8, 1.0, 9]), 0.3125)
+    assert np.isnan(G.halfway([0, 1], [0.3, 0.3]))
