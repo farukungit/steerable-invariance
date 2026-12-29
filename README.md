@@ -19,7 +19,7 @@ and the results.
 > (Colab A100, `notebooks/colab_train.ipynb`), plus a local seed and an adversary ablation
 > (RTX 3050). Tables below; raw outputs in `results/colab/` and `results/`.
 
-**Added after submission** ([Further analysis](#further-analysis-mixed-transformations-response-curves-retrieval)):
+**Added after submission** ([Further analysis](#further-analysis-mixed-transformations-response-curves-retrieval-graded-control)):
 - Two transformations at once. An ignored nuisance costs the responded factor little (probe R²
   0.84 → 0.82), and what is left of the ignored factor halves once a responded one changes too
   (0.50 → 0.25).
@@ -27,6 +27,8 @@ and the results.
 - Steerable retrieval. One index, one control vector per query: with a factor's bit set, the
   top-10 neighbours' parameter mismatch drops from chance (≈0.30) to 0.09-0.21, and class
   precision holds at 0.80-0.87.
+- Graded control. Trained on 0/1 only, each bit also works as a dial: at 0.5 a factor has
+  85-98% of its gain in probe R² but only 26-49% of its loss of invariance.
 
 ## Quick start (local, CPU or small GPU)
 
@@ -34,7 +36,7 @@ and the results.
 python -m venv .venv
 .venv/Scripts/activate            # Windows; `source .venv/bin/activate` elsewhere
 pip install -r requirements.txt
-pytest                            # 77 tests, a few minutes on CPU
+pytest                            # 80 tests, a few minutes on CPU
 python -m designer.run --req requirements_examples/cifar_six.yaml --dry-run   # design only
 
 # demo with the trained seed-0 model (24 MB, from the v1.0 release; no training needed)
@@ -323,7 +325,7 @@ rotation and translation (0.52 → 0.37, 0.55 → 0.38), but it raises blur (0.3
 2.7 points of accuracy and lowers sensitivity where it is wanted (rotation S_rsp 0.77 → 0.63,
 translation 0.90 → 0.65). It stays off by default.
 
-## Further analysis: mixed transformations, response curves, retrieval
+## Further analysis: mixed transformations, response curves, retrieval, graded control
 
 The verification protocol changes one factor per pair. Real nuisances come mixed, so
 `tools/analysis.py` asks two further questions of the seed-0 model (inference only, about
@@ -401,6 +403,40 @@ between query and neighbours, divided by the range width (random neighbours give
 Each pair of rows shows one query and its top 6 neighbours, labelled with their parameter
 and class. Under Ignore the neighbours are the same class at any angle, scale or blur; under
 Respond they are also matched on that parameter.
+
+**Graded control** (`tools/graded_control.py`, about 100 s on a laptop GPU). Training only ever
+used control bits 0 and 1, but the control encoder accepts any real number. Here one control is
+turned from 0 to 1 in steps, on the same 1,000 held-out test pairs per factor, with the other
+five bits at Ignore (blue) or at Respond (grey).
+
+![graded control](results/analysis/graded_control.png)
+
+| factor (others Ignore) | I at 0 / 0.5 / 1 | S at 0 / 0.5 / 1 | I drop reached at 0.5 | S gain reached at 0.5 |
+|---|---|---|---|---|
+| rotation | 0.82 / 0.61 / 0.35 | 0.46 / 0.69 / 0.70 | 46% | 95% |
+| scale | 0.88 / 0.73 / 0.48 | 0.78 / 0.93 / 0.94 | 37% | 94% |
+| translation | 0.85 / 0.69 / 0.40 | 0.60 / 0.84 / 0.88 | 36% | 85% |
+| hue | 0.90 / 0.70 / 0.12 | 0.20 / 0.54 / 0.58 | 26% | 90% |
+| brightness | 0.95 / 0.69 / 0.41 | 0.93 / 0.98 / 0.98 | 49% | 92% |
+| blur | 0.91 / 0.60 / 0.20 | 0.35 / 0.95 / 0.97 | 43% | 98% |
+
+- The bit is a dial, not a switch. I falls at every step between 0 and 1 for all six factors,
+  with either background, and nothing jumps. The dial is not linear: half of the I drop is
+  reached at a control value of 0.51-0.67.
+- S rises much earlier than I falls. A small movement of the embedding is enough for a linear
+  probe, and the rest of the turn adds distance rather than information. A value near 0.5 is
+  therefore a useful third setting: the parameter is readable and the embedding moves less.
+  With the other bits at Respond the pattern is the same but weaker (S gain 74-90%, I drop
+  26-42%).
+- It also holds for single pairs, not only on average: for 86-100% of the pairs the distance at
+  0.5 lies between its values at 0 and 1 (83-99% with the others at Respond).
+- The other factors are not disturbed. With one control at 0.5, I of the other five changes by
+  at most 0.04, and never leaves the range set by the two trained ends by more than 0.002.
+  Linear-probe class accuracy stays at 0.90-0.92 over the whole sweep.
+- Outside [0, 1] there is nothing to gain. At 1.5 the embedding moves further but S stays
+  flat; at -0.5 no factor becomes clearly more invariant, and rotation becomes less so.
+- One model (seed 0) and one factor turned at a time; several controls at intermediate values
+  together were not tested.
 
 ## Single local seed (seed 0, RTX 3050, 60 epochs)
 
@@ -574,6 +610,7 @@ notebooks/     colab_train.ipynb
 app.py         Gradio demo
 docs/          tech_note.md (method, results, related work), demo_script.md, demo.gif, demo.mp4
 tools/         make_colab_bundle.py (single-file Colab notebook), make_demo_gif.py,
-               analysis.py (two-factor pairs, response curves), retrieval.py (steerable search)
+               analysis.py (two-factor pairs, response curves), retrieval.py (steerable search),
+               graded_control.py (control values between 0 and 1)
 tests/         pytest suite
 ```

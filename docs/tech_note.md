@@ -129,8 +129,10 @@ interference misses its target, and it keeps the best round instead of the last.
 
 ## Limitations
 
-- Controls are binary and the transformation set is fixed. A new transformation needs a new
-  bit and retraining.
+- Controls are trained as binary. Values in between do work at test time (README, graded
+  control), but the scale is not calibrated: half of the change in I is reached at 0.51-0.67,
+  depending on the factor.
+- The transformation set is fixed. A new transformation needs a new bit and retraining.
 - Sensitivity is defined through a linear read-out, which understates non-linear
   sensitivity, as the hue case shows.
 - Ignore mode leaves residual information about θ; an adversary removes some of it at a cost
